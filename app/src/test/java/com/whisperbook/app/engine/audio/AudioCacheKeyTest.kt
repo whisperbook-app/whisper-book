@@ -1,6 +1,7 @@
 package com.whisperbook.app.engine.audio
 
 import com.whisperbook.app.domain.SynthesisRequest
+import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.VoiceDescriptor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -67,5 +68,25 @@ class AudioCacheKeyTest {
         assertNotEquals(first, second)
         assertTrue(AudioCacheKey.isValid(first))
         assertTrue(AudioCacheKey.isValid(second))
+    }
+
+    @Test
+    fun `automatic pauses keep the existing golden key`() {
+        val request = SynthesisRequest(text = "Once upon a time…", voice = voice, speed = 0.9f, cacheKey = "unused", pauses = null)
+        assertEquals(
+            "18b5416e4242dba1b31fd662fd20b7f5982bc99dbb4d201fabb5295e47477428",
+            AudioCacheKey.fromRequest(request, modelVersion = "kitten-0.8-int8", sampleRate = 24_000),
+        )
+    }
+
+    @Test
+    fun `explicit pauses participate in the key`() {
+        fun key(pauses: PauseProfile?) =
+            AudioCacheKey.create("hello", "bella", 0, "v1", 1f, 24_000, "en", pauses)
+        val automatic = key(null)
+        assertNotEquals(automatic, key(PauseProfile(200, 450)))
+        assertNotEquals(key(PauseProfile(200, 450)), key(PauseProfile(250, 450)))
+        assertNotEquals(key(PauseProfile(200, 450)), key(PauseProfile(200, 500)))
+        assertEquals(key(PauseProfile(200, 450)), key(PauseProfile(200, 450)))
     }
 }
