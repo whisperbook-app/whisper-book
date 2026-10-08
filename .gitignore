@@ -19,3 +19,6 @@ art/working/
 *.jks
 *.keystore
 keystore.properties
+
+# Local agent worktrees
+.claude/worktrees/
