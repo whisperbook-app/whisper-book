@@ -15,6 +15,9 @@ import com.whisperbook.app.domain.VoicePreviewPlayer
 import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.AudioSegment
 import com.whisperbook.app.domain.model.Book
+import com.whisperbook.app.domain.model.BookVoiceDefaults
+import com.whisperbook.app.domain.model.PauseProfile
+import com.whisperbook.app.domain.model.VoicePace
 import com.whisperbook.app.domain.model.BookFormat
 import com.whisperbook.app.domain.model.BookMp3ExportProgress
 import com.whisperbook.app.domain.model.BookMp3ExportResult
@@ -903,11 +906,156 @@ class WhisperbookViewModelTest {
             awaitItem()
             advanceUntilIdle()
 
-            viewModel.cycleNarrationChunkSize()
+            viewModel.setDefaultPhrasing(240)
             advanceUntilIdle()
 
             assertEquals(240, services.settings.value.defaultPhrasingChars)
             assertTrue(services.events.none { it == "pause" || it.startsWith("invalidate-queue") || it.startsWith("regenerate") })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun importingABookSeedsItWithTheNonDefaultSettings() = runTest(dispatcher) {
+        val services = FakeServices().apply {
+            importedBook = book("new-book", currentChapterId = "")
+            settings.value = AppSettings(
+                defaultVoicePace = 1.1f,
+                defaultPhrasingChars = 240,
+                pauseDefaults = mapOf("en" to PauseProfile(300, 600)),
+            )
+        }
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.importBook(TestUri)
+            advanceUntilIdle()
+            assertEquals(BookVoiceDefaults(1.1f, 240, PauseProfile(300, 600)), services.lastVoiceDefaults)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun playerSpeedChangesPlaybackSpeedOnly() = runTest(dispatcher) {
+        val services = FakeServices().apply { updateBook("book-a") { it.copy(storyReviewConfirmed = true) } }
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.selectBook("book-a")
+            advanceUntilIdle()
+            viewModel.cycleSpeed()
+            advanceUntilIdle()
+            assertEquals(1.25f, services.settings.value.playbackSpeed)
+            assertEquals(1.0f, services.settings.value.defaultVoicePace)
+            assertTrue(services.events.contains("speed:1.25"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun voiceSettingsWriteThroughBeforeTheStoryReview() = runTest(dispatcher) {
+        val services = FakeServices().apply { updateBook("book-a") { it.copy(storyReviewConfirmed = false) } }
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.selectBook("book-a")
+            advanceUntilIdle()
+            viewModel.setBookVoicePace(1.1f)
+            advanceUntilIdle()
+            viewModel.setBookPhrasing(240)
+            advanceUntilIdle()
+            viewModel.setBookPauses(PauseProfile(300, 600))
+            advanceUntilIdle()
+            val saved = services.bookById("book-a")
+            assertEquals(1.1f, saved.voicePace)
+            assertEquals(240, saved.phrasingChars)
+            assertEquals(PauseProfile(300, 600), saved.pauses)
+
+            viewModel.resetBookPauses("fr")
+            advanceUntilIdle()
+            assertEquals(PauseProfile(250, 500), services.bookById("book-a").pauses)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun voiceSettingsAreRejectedAfterTheStoryReview() = runTest(dispatcher) {
+        val services = FakeServices().apply { updateBook("book-a") { it.copy(storyReviewConfirmed = true) } }
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.selectBook("book-a")
+            advanceUntilIdle()
+            viewModel.setBookVoicePace(1.2f)
+            advanceUntilIdle()
+            assertEquals(1.0f, services.bookById("book-a").voicePace)
+            assertEquals(
+                "Voice settings are fixed once voices are generated",
+                expectMostRecentItem().errorMessage,
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun languageChangeReseedsPausesOnlyWhileTheyAreStillThePreviousDefaults() = runTest(dispatcher) {
+        val services = FakeServices().apply {
+            updateBook("book-a") { it.copy(pauses = PauseProfile(200, 450), storyReviewConfirmed = false) }
+        }
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.selectBook("book-a")
+            advanceUntilIdle()
+            viewModel.reseedBookPausesForLanguage("en", "fr")
+            advanceUntilIdle()
+            assertEquals(PauseProfile(250, 500), services.bookById("book-a").pauses)
+
+            viewModel.setBookPauses(PauseProfile(350, 700))
+            advanceUntilIdle()
+            viewModel.reseedBookPausesForLanguage("fr", "ar")
+            advanceUntilIdle()
+            assertEquals(PauseProfile(350, 700), services.bookById("book-a").pauses)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun defaultsSettersSnapAndPersist() = runTest(dispatcher) {
+        val services = FakeServices()
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.setDefaultVoicePace(1.12f)
+            viewModel.setPauseDefault("fr", PauseProfile(310, 640))
+            advanceUntilIdle()
+            assertEquals(VoicePace.snap(1.12f), services.settings.value.defaultVoicePace)
+            assertEquals(PauseProfile(300, 650), services.settings.value.pauseDefaults["fr"])
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun previewsUseTheBookPaceAndPauses() = runTest(dispatcher) {
+        val services = FakeServices().apply {
+            updateBook("book-a") { it.copy(voicePace = 0.9f, pauses = PauseProfile(250, 500), storyReviewConfirmed = false) }
+        }
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.selectBook("book-a")
+            advanceUntilIdle()
+            viewModel.previewNarrationSetupVoice("bella", "en")
+            advanceUntilIdle()
+            assertTrue(services.events.any { it.startsWith("preview:bella:") && it.endsWith(":0.9") })
+            assertEquals(PauseProfile(250, 500), services.lastPreviewPauses)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1457,7 +1605,9 @@ private class FakeServices(
             voice: VoiceDescriptor,
             speed: Float,
             languageCode: String,
+            pauses: com.whisperbook.app.domain.model.PauseProfile?,
         ): Result<Unit> {
+            lastPreviewPauses = pauses
             events += "preview:${voice.id}:$text:$speed"
             return Result.success(Unit)
         }
@@ -1466,6 +1616,11 @@ private class FakeServices(
     }
 
     var lastVoiceDefaults: com.whisperbook.app.domain.model.BookVoiceDefaults? = null
+    var lastPreviewPauses: com.whisperbook.app.domain.model.PauseProfile? = null
+    fun bookById(id: String): Book = books.value.first { it.id == id }
+    fun updateBook(id: String, transform: (Book) -> Book) {
+        books.value = books.value.map { if (it.id == id) transform(it) else it }
+    }
 
     override val libraryRepository = object : LibraryRepository {
         override fun observeBooks(): Flow<List<Book>> = books

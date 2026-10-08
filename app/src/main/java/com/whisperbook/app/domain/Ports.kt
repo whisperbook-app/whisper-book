@@ -154,6 +154,7 @@ interface VoicePreviewPlayer : AutoCloseable {
         voice: VoiceDescriptor,
         speed: Float,
         languageCode: String = "en",
+        pauses: PauseProfile? = null,
     ): Result<Unit>
     fun stop()
     override fun close()

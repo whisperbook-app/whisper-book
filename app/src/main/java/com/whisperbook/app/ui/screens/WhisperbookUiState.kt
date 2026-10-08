@@ -11,6 +11,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.whisperbook.app.domain.NarrationTextChunker
+import com.whisperbook.app.domain.model.AppSettings
+import com.whisperbook.app.domain.model.PlaybackSpeed
+import com.whisperbook.app.domain.model.VoicePace
+import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.Book
 import com.whisperbook.app.domain.model.Chapter
 import com.whisperbook.app.domain.model.ChapterPlanEntry
@@ -74,7 +78,17 @@ interface WhisperbookUiActions {
         scope: SpeakerCorrectionScope,
     ) = dispatch(WhisperbookAction.CorrectPassageSpeakers(passageIds.distinct(), speakerId, scope))
     fun cycleSpeed() = dispatch(WhisperbookAction.CycleSpeed)
-    fun cycleNarrationChunkSize() = dispatch(WhisperbookAction.CycleNarrationChunkSize)
+    fun setBookVoicePace(pace: Float) = dispatch(WhisperbookAction.SetBookVoicePace(pace))
+    fun setBookPhrasing(chars: Int) = dispatch(WhisperbookAction.SetBookPhrasing(chars))
+    fun setBookPauses(pauses: PauseProfile?) = dispatch(WhisperbookAction.SetBookPauses(pauses))
+    fun resetBookPauses() = dispatch(WhisperbookAction.ResetBookPauses)
+    fun reseedBookPausesForLanguage(previousCode: String, nextCode: String) =
+        dispatch(WhisperbookAction.ReseedBookPausesForLanguage(previousCode, nextCode))
+    fun setDefaultVoicePace(pace: Float) = dispatch(WhisperbookAction.SetDefaultVoicePace(pace))
+    fun setDefaultPhrasing(chars: Int) = dispatch(WhisperbookAction.SetDefaultPhrasing(chars))
+    fun setPauseDefault(languageCode: String, pauses: PauseProfile?) =
+        dispatch(WhisperbookAction.SetPauseDefault(languageCode, pauses))
+    fun setPlaybackSpeed(speed: Float) = dispatch(WhisperbookAction.SetPlaybackSpeed(speed))
     fun downloadLanguagePack(languageCode: String) =
         dispatch(WhisperbookAction.DownloadLanguagePack(languageCode))
     fun selectNarrationLanguage(languageCode: String) =
@@ -384,6 +398,25 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
         private set
     var narrationSetupLanguageCode by mutableStateOf(NarrationLanguage.ENGLISH.code)
         private set
+    @set:JvmName("assignBookVoicePace")
+    var bookVoicePace by mutableFloatStateOf(VoicePace.DEFAULT)
+        private set
+    var bookPhrasingChars by mutableIntStateOf(NarrationTextChunker.TARGET_CHARS)
+        private set
+    @set:JvmName("assignBookPauses")
+    var bookPauses by mutableStateOf<PauseProfile?>(null)
+        private set
+    var bookVoiceSettingsLocked by mutableStateOf(false)
+        private set
+    @set:JvmName("assignDefaultVoicePace")
+    var defaultVoicePace by mutableFloatStateOf(VoicePace.DEFAULT)
+        private set
+    var pauseDefaults by mutableStateOf<Map<String, PauseProfile?>>(emptyMap())
+        private set
+    val playbackSpeed: Float get() = speed
+    private var settingsSnapshot by mutableStateOf(AppSettings())
+    val bookPauseDefaults: PauseProfile?
+        get() = settingsSnapshot.pausesFor(narrationSetupLanguageCode)
     var narrationSetupNarratorVoiceId by mutableStateOf("bella")
         private set
     var narrationSetupRequired by mutableStateOf(false)
@@ -503,6 +536,10 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
             currentBookTitle = selectedBook.title
             currentAuthor = selectedBook.author ?: "Unknown author"
             narrationLanguageCode = selectedBook.narrationLanguageCode
+            bookVoicePace = selectedBook.voicePace
+            bookPhrasingChars = selectedBook.phrasingChars
+            bookPauses = selectedBook.pauses
+            bookVoiceSettingsLocked = selectedBook.storyReviewConfirmed
             narrationSetupRequired = selectedBook.preparation.chapterPlanConfirmed &&
                 !selectedBook.narrationSetupConfirmed
             storyReviewRequired = selectedBook.narrationSetupConfirmed &&
@@ -689,6 +726,9 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
         localStorageBytes = snapshot.localStorageBytes.coerceAtLeast(0L)
         storageLimitBytes = snapshot.settings.audioCacheLimitBytes.coerceAtLeast(1L)
         defaultPhrasingChars = snapshot.settings.defaultPhrasingChars
+        defaultVoicePace = snapshot.settings.defaultVoicePace
+        pauseDefaults = snapshot.settings.pauseDefaults
+        settingsSnapshot = snapshot.settings
         installedLanguagePackCodes = snapshot.settings.installedLanguagePackCodes
         importError = snapshot.errorMessage
         isBusy = snapshot.isBusy
@@ -820,10 +860,12 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
 
     fun chooseNarrationSetupLanguage(languageCode: String) {
         if (NarrationLanguage.fromCode(languageCode) == null) return
+        val previous = narrationSetupLanguageCode
         narrationSetupLanguageCode = languageCode
         if (narrationSetupVoiceOptions.none { it.id == narrationSetupNarratorVoiceId }) {
             narrationSetupNarratorVoiceId = narrationSetupVoiceOptions.firstOrNull()?.id.orEmpty()
         }
+        if (previous != languageCode) productionActions?.reseedBookPausesForLanguage(previous, languageCode)
     }
 
     fun setChapterSelected(chapterId: String, selected: Boolean) {
@@ -1030,17 +1072,45 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
     }
 
     fun cycleSpeed() {
-        val speeds = listOf(0.8f, 1f, 1.2f, 1.5f, 2f)
-        speed = speeds[(speeds.indexOf(speed).takeIf { it >= 0 } ?: 0).plus(1) % speeds.size]
+        val speeds = PlaybackSpeed.VALUES
+        val index = speeds.indexOfFirst { kotlin.math.abs(it - speed) < 0.01f }.coerceAtLeast(0)
+        speed = speeds[(index + 1) % speeds.size]
         productionActions?.cycleSpeed()
     }
 
-    fun cycleNarrationChunkSize() {
-        val sizes = NarrationTextChunker.CONFIGURABLE_SIZES
-        val next = sizes.firstOrNull { it > defaultPhrasingChars } ?: sizes.first()
-        defaultPhrasingChars = next
+    fun setBookVoicePace(pace: Float) {
+        productionActions?.setBookVoicePace(pace)
+    }
+
+    fun setBookPhrasing(chars: Int) {
+        productionActions?.setBookPhrasing(chars)
+    }
+
+    fun setBookPauses(pauses: PauseProfile?) {
+        productionActions?.setBookPauses(pauses)
+    }
+
+    fun resetBookPauses() {
+        productionActions?.setBookPauses(bookPauseDefaults)
+    }
+
+    fun setDefaultVoicePace(pace: Float) {
+        productionActions?.setDefaultVoicePace(pace)
+    }
+
+    fun setDefaultPhrasing(chars: Int) {
+        defaultPhrasingChars = chars
         passagesSynchronized = false
-        productionActions?.cycleNarrationChunkSize()
+        productionActions?.setDefaultPhrasing(chars)
+    }
+
+    fun setPauseDefault(languageCode: String, pauses: PauseProfile?) {
+        productionActions?.setPauseDefault(languageCode, pauses)
+    }
+
+    fun setPlaybackSpeed(newSpeed: Float) {
+        speed = newSpeed
+        productionActions?.setPlaybackSpeed(newSpeed)
     }
 
     fun downloadLanguagePack(languageCode: String) {

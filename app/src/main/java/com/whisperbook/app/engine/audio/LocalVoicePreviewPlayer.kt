@@ -6,6 +6,7 @@ import android.media.AudioTrack
 import com.whisperbook.app.domain.LocalTtsEngine
 import com.whisperbook.app.domain.SynthesisRequest
 import com.whisperbook.app.domain.VoicePreviewPlayer
+import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.VoiceDescriptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,13 +34,14 @@ class LocalVoicePreviewPlayer internal constructor(
         voice: VoiceDescriptor,
         speed: Float,
         languageCode: String,
+        pauses: PauseProfile?,
     ): Result<Unit> = resultOf {
         require(text.isNotBlank()) { "Voice preview text must not be blank" }
         playbackMutex.withLock {
             audioSink.stop()
             // Installation previews are currently pre-generated in English. Other language
             // packs synthesize their own localized sample so an English clip is never replayed.
-            previewCache?.takeIf { languageCode == "en" }?.read(voice, speed)?.let { cached ->
+            previewCache?.takeIf { languageCode == "en" && pauses == null }?.read(voice, speed)?.let { cached ->
                 audioSink.play(cached.pcm16, cached.sampleRate)
                 return@withLock
             }
@@ -54,6 +56,7 @@ class LocalVoicePreviewPlayer internal constructor(
                         speed = speed,
                         cacheKey = "voice-preview",
                         languageCode = languageCode,
+                        pauses = pauses,
                     ),
                 ).getOrThrow()
             }
