@@ -3,6 +3,7 @@ package com.whisperbook.app.engine.audio
 import com.whisperbook.app.domain.NarrationTextChunker
 import com.whisperbook.app.domain.SpokenTextCleaner
 import com.whisperbook.app.domain.SynthesisRequest
+import com.whisperbook.app.domain.model.NarrationProfile
 import com.whisperbook.app.domain.model.VoiceDescriptor
 
 /** One deterministic, cacheable synthesis unit shared by WorkManager and live playback. */
@@ -17,18 +18,18 @@ object NarrationSynthesisPlanner {
         text: String,
         voice: VoiceDescriptor,
         speed: Float,
+        profile: NarrationProfile,
         modelVersion: String,
         sampleRate: Int,
-        languageCode: String = "en",
-        maxChars: Int = NarrationTextChunker.TARGET_CHARS,
-    ): List<NarrationSynthesisUnit> = NarrationTextChunker.chunks(passageId, text, maxChars).map { chunk ->
+    ): List<NarrationSynthesisUnit> = NarrationTextChunker.chunks(passageId, text, profile.phrasingChars).map { chunk ->
         // The chunk text stays untouched for read-along; only the spoken copy is cleaned.
         val provisional = SynthesisRequest(
             text = SpokenTextCleaner.clean(chunk.text),
             voice = voice,
             speed = speed,
             cacheKey = "pending",
-            languageCode = languageCode,
+            languageCode = profile.languageCode,
+            pauses = profile.pauses,
         )
         NarrationSynthesisUnit(
             passageId = chunk.id,

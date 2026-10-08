@@ -589,6 +589,48 @@ class WhisperbookAppStateTest {
         assertEquals(listOf("narrator", "elara", "narrator"), state.readerPassages.map(PassageUi::speakerId))
     }
 
+    private fun phrasedBook(phrasingChars: Int) = Book(
+        id = "book-phrasing",
+        title = "Phrasing Book",
+        author = "A. Reader",
+        format = BookFormat.EPUB,
+        sourceUri = null,
+        privateSourcePath = null,
+        coverPath = null,
+        preparation = PreparationState(stage = PreparationStage.AWAITING_NARRATION_SETUP, chapterPlanConfirmed = true),
+        currentChapterId = null,
+        currentPassageId = null,
+        progressFraction = 0f,
+        lastOpenedAtEpochMs = 1L,
+        phrasingChars = phrasingChars,
+    )
+
+    @Test
+    fun `book phrasing chars drive the playback chunking`() {
+        val text = List(30) { index -> "Sentence $index ends cleanly." }.joinToString(" ")
+        val chapter = chapterWithPassage(
+            id = "chapter-1",
+            ordinal = 0,
+            speakerId = BuiltInCharacters.NARRATOR_ID,
+            attributionRule = "narration",
+            text = text,
+        )
+        fun passageCount(chars: Int): Int {
+            val state = WhisperbookAppState()
+            state.synchronize(
+                WhisperbookUiSnapshot(
+                    chapters = listOf(chapter),
+                    selectedChapter = chapter,
+                    selectedBook = phrasedBook(chars),
+                    settings = AppSettings(defaultPhrasingChars = 160),
+                ),
+            )
+            return state.passages.size
+        }
+
+        assertTrue(passageCount(80) > passageCount(240))
+    }
+
     @Test
     fun `reader card tracks every playback chunk it contains`() {
         val text = List(30) { index -> "Sentence $index ends cleanly." }.joinToString(" ")
@@ -605,7 +647,7 @@ class WhisperbookAppStateTest {
             WhisperbookUiSnapshot(
                 chapters = listOf(chapter),
                 selectedChapter = chapter,
-                settings = AppSettings(defaultPhrasingChars = 80),
+                selectedBook = phrasedBook(80),
             ),
         )
 
@@ -650,7 +692,7 @@ class WhisperbookAppStateTest {
             WhisperbookUiSnapshot(
                 chapters = listOf(chapter),
                 selectedChapter = chapter,
-                settings = AppSettings(defaultPhrasingChars = 80),
+                selectedBook = phrasedBook(80),
             ),
         )
         val smallChunkCount = state.passages.size
@@ -661,7 +703,7 @@ class WhisperbookAppStateTest {
             WhisperbookUiSnapshot(
                 chapters = listOf(chapter),
                 selectedChapter = chapter,
-                settings = AppSettings(defaultPhrasingChars = 240),
+                selectedBook = phrasedBook(240),
             ),
         )
 

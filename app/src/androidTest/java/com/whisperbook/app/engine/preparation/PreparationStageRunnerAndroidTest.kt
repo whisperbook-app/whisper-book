@@ -354,6 +354,48 @@ class PreparationStageRunnerAndroidTest {
     }
 
     @Test
+    fun newVoiceAssignmentsUseTheBookVoicePaceNotTheSettingsDefault() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(context, WhisperBookDatabase::class.java).build()
+
+        try {
+            insertConfirmedBook(database, testBook().copy(voicePace = 1.2f))
+            database.chapterDao().insertAll(
+                listOf(ChapterEntity(CHAPTER_ONE_ID, BOOK_ID, 0, "Opening")),
+            )
+            database.passageDao().insertAll(
+                listOf(
+                    provisionalPassage(
+                        id = "$CHAPTER_ONE_ID-passage-1",
+                        chapterId = CHAPTER_ONE_ID,
+                        text = "Morning arrived.",
+                    ),
+                ),
+            )
+            val runner = PreparationStageRunner(
+                dependencies = PreparationDependencies(
+                    database = database,
+                    publicationExtractor = NeverUsedPublicationExtractor,
+                    speakerAttributor = StreamingChapterAttributor(),
+                    ttsEngineFactory = LocalTtsEngineFactory { PreferenceVoiceCatalogEngine },
+                    audioSegmentStore = AppPrivateAudioSegmentStore(context),
+                    settingsFlow = flowOf(AppSettings(defaultVoicePace = 0.8f)),
+                    modelVersion = TEST_MODEL_VERSION,
+                    narratorVoiceId = "jasper",
+                ),
+            )
+
+            runner.run(BOOK_ID, PreparationStage.FINDING_CHARACTERS, attemptCount = 0)
+            runner.run(BOOK_ID, PreparationStage.ASSIGNING_VOICES, attemptCount = 0)
+
+            val assignments = database.voiceAssignmentDao().getForBook(BOOK_ID)
+            assertTrue(assignments.isNotEmpty())
+            assertTrue(assignments.all { it.speed == 1.2f })
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun explicitlyChosenNarratorOverridesAutomaticCasting() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(context, WhisperBookDatabase::class.java).build()
 
@@ -485,7 +527,7 @@ class PreparationStageRunnerAndroidTest {
         }.joinToString(" ")
 
         try {
-            insertConfirmedBook(database, testBook())
+            insertConfirmedBook(database, testBook().copy(phrasingChars = 80))
             database.chapterDao().insertAll(
                 listOf(
                     ChapterEntity(CHAPTER_ONE_ID, BOOK_ID, 0, "Opening"),
@@ -517,7 +559,6 @@ class PreparationStageRunnerAndroidTest {
                     modelVersion = TEST_MODEL_VERSION,
                     expectedSampleRate = TEST_SAMPLE_RATE,
                     narratorVoiceId = "bella",
-                    settingsFlow = flowOf(AppSettings(defaultPhrasingChars = 80)),
                 ),
                 nowEpochMs = { 456L },
             )
