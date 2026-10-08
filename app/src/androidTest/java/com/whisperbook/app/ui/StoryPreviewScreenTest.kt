@@ -21,6 +21,7 @@ import com.whisperbook.app.ui.screens.SpeakerRole
 import com.whisperbook.app.ui.screens.StoryChapterUi
 import com.whisperbook.app.ui.screens.StoryCharacterUi
 import com.whisperbook.app.ui.screens.StoryPreviewScreen
+import com.whisperbook.app.ui.screens.VoiceConfigPanel
 import com.whisperbook.app.ui.theme.WhisperbookTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,6 +31,14 @@ import org.junit.Test
 class StoryPreviewScreenTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun editOpensTheVoiceSheet() {
+        showScreen(voiceSummary = "Clara · 1.0× · Natural · English pauses")
+        composeRule.onNodeWithText("Clara · 1.0× · Natural · English pauses").assertExists()
+        composeRule.onNodeWithContentDescription("Edit voice settings").performClick()
+        composeRule.onNodeWithTag("voice-config-panel").assertExists()
+    }
 
     @Test
     fun bibleListsEveryCharacterWithProfileAndAppearances() {
@@ -104,6 +113,7 @@ class StoryPreviewScreenTest {
     private fun showScreen(
         onCorrectSpeaker: (List<String>, String, SpeakerCorrectionScope) -> Unit = { _, _, _ -> },
         onGenerateVoices: () -> Unit = {},
+        voiceSummary: String = "Clara · 1.0× · Natural · English pauses",
     ) {
         composeRule.setContent {
             WhisperbookTheme {
@@ -117,6 +127,16 @@ class StoryPreviewScreenTest {
                     onCorrectSpeaker = onCorrectSpeaker,
                     onGenerateVoices = onGenerateVoices,
                     onBack = {},
+                    voiceSummary = voiceSummary,
+                    voiceConfigLocked = false,
+                    voiceConfig = {
+                        VoiceConfigPanel(
+                            narratorName = "Clara", voicePace = 1.0f, phrasingChars = 160, pauses = null,
+                            languageDefaults = null, languageName = "English", locked = false,
+                            onChooseNarrator = null, onPace = {}, onPhrasing = {}, onPauses = {},
+                            onResetPauses = {}, onTest = null,
+                        )
+                    },
                 )
             }
         }

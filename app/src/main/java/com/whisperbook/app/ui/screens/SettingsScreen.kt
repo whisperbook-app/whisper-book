@@ -50,7 +50,7 @@ fun SettingsScreen(
                 CompactDivider()
                 GoldenSettingsRow(
                     "Narration phrasing",
-                    value = narrationPacingLabel(appState.defaultPhrasingChars),
+                    value = phrasingLabel(appState.defaultPhrasingChars),
                     icon = Icons.Outlined.Tune,
                     onClick = {
                         val sizes = NarrationTextChunker.CONFIGURABLE_SIZES
@@ -148,12 +148,6 @@ fun SettingsScreen(
         }
     }
 
-}
-
-private fun narrationPacingLabel(targetChars: Int): String = when (targetChars) {
-    in Int.MIN_VALUE until 160 -> "Short"
-    160 -> "Natural"
-    else -> "Long"
 }
 
 internal fun formatStorageBytes(bytes: Long): String {

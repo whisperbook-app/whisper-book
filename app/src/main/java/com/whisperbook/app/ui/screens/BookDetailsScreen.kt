@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.whisperbook.app.R
+import com.whisperbook.app.domain.model.NarrationLanguage
 import com.whisperbook.app.engine.export.defaultBookMp3FileName
 import com.whisperbook.app.ui.components.EmbossedCircularButton
 import com.whisperbook.app.ui.components.PapercraftButton
@@ -206,6 +207,25 @@ fun BookDetailsScreen(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+        }
+        if (appState.bookVoiceSettingsLocked) {
+            VoiceConfigPanel(
+                narratorName = appState.narrationSetupVoiceOptions
+                    .firstOrNull { it.id == appState.narrationSetupNarratorVoiceId }?.displayName,
+                voicePace = appState.bookVoicePace,
+                phrasingChars = appState.bookPhrasingChars,
+                pauses = appState.bookPauses,
+                languageDefaults = appState.bookPauseDefaults,
+                languageName = NarrationLanguage.fromCode(appState.narrationSetupLanguageCode)?.displayName ?: "English",
+                locked = true,
+                onChooseNarrator = null,
+                onPace = {},
+                onPhrasing = {},
+                onPauses = {},
+                onResetPauses = {},
+                onTest = null,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

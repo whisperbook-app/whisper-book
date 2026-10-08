@@ -3,12 +3,14 @@ package com.whisperbook.app.ui.navigation
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.whisperbook.app.domain.model.PreparationStage
 import com.whisperbook.app.ui.components.OrigamiPage
+import com.whisperbook.app.domain.model.NarrationLanguage
 import com.whisperbook.app.ui.screens.BookDetailsScreen
 import com.whisperbook.app.ui.screens.ChapterReviewScreen
 import com.whisperbook.app.ui.screens.CurrentChapterScreen
@@ -22,7 +24,10 @@ import com.whisperbook.app.ui.screens.ParsingScreen
 import com.whisperbook.app.ui.screens.ProcessingScreen
 import com.whisperbook.app.ui.screens.SettingsScreen
 import com.whisperbook.app.ui.screens.StoryPreviewScreen
+import com.whisperbook.app.ui.screens.GoldenSettingsRow
 import com.whisperbook.app.ui.screens.VoiceCastScreen
+import com.whisperbook.app.ui.screens.VoiceConfigPanel
+import com.whisperbook.app.ui.screens.voiceConfigSummary
 import com.whisperbook.app.ui.screens.WelcomeScreen
 import com.whisperbook.app.ui.screens.WhisperbookAppState
 
@@ -201,6 +206,9 @@ fun WhisperbookNavHost(
             }
         }
         composable(WhisperbookDestination.StoryPreview.route) {
+            val languageName = NarrationLanguage.fromCode(appState.narrationSetupLanguageCode)?.displayName ?: "English"
+            val narratorName = appState.narrationSetupVoiceOptions
+                .firstOrNull { it.id == appState.narrationSetupNarratorVoiceId }?.displayName ?: "Narrator"
             OrigamiPage {
                 StoryPreviewScreen(
                     contentPadding = contentPadding,
@@ -224,6 +232,34 @@ fun WhisperbookNavHost(
                         }
                     },
                     onBack = ::backOrLibrary,
+                    voiceSummary = voiceConfigSummary(
+                        narratorName = narratorName,
+                        voicePace = appState.bookVoicePace,
+                        phrasingChars = appState.bookPhrasingChars,
+                        pauses = appState.bookPauses,
+                        languageDefaults = appState.bookPauseDefaults,
+                        languageName = languageName,
+                    ),
+                    voiceConfigLocked = appState.bookVoiceSettingsLocked,
+                    voiceConfig = {
+                        GoldenSettingsRow(title = "Language", value = languageName)
+                        VoiceConfigPanel(
+                            narratorName = narratorName,
+                            voicePace = appState.bookVoicePace,
+                            phrasingChars = appState.bookPhrasingChars,
+                            pauses = appState.bookPauses,
+                            languageDefaults = appState.bookPauseDefaults,
+                            languageName = languageName,
+                            locked = appState.bookVoiceSettingsLocked,
+                            onChooseNarrator = null,
+                            onPace = appState::setBookVoicePace,
+                            onPhrasing = appState::setBookPhrasing,
+                            onPauses = appState::setBookPauses,
+                            onResetPauses = { appState.resetBookPauses(appState.narrationSetupLanguageCode) },
+                            onTest = null,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
                 )
             }
         }

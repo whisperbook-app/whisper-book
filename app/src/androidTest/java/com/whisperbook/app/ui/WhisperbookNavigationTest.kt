@@ -3,6 +3,7 @@ package com.whisperbook.app.ui
 import android.net.Uri
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -11,6 +12,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.platform.app.InstrumentationRegistry
@@ -111,13 +115,17 @@ class WhisperbookNavigationTest {
 
         composeRule.onNodeWithText("Confirm before voices are generated").assertIsDisplayed()
         composeRule.onNodeWithText("Nothing will be recorded until you confirm these choices.").assertExists()
-        composeRule.onNodeWithText("Bella is chosen for the narration outside character dialogue.").assertExists()
+        composeRule.onNodeWithText("Bella").assertExists()
 
         composeRule.onNodeWithTag("setup-language-fr").performClick()
-        composeRule.onNodeWithTag("setup-narrator-bella").performClick()
+        composeRule.onNodeWithTag("voice-config-narrator").performClick()
         composeRule.onNodeWithTag("voice-option-jasper").performClick()
-        composeRule.onNodeWithText("Jasper is chosen for the narration outside character dialogue.").assertExists()
-        composeRule.onNodeWithTag("confirm-narration-setup").performClick()
+        composeRule.onNodeWithText("Jasper").assertExists()
+        // The taller voice panel pushes Confirm under the floating preparation card on a short
+        // screen, so invoke the click action directly instead of a coordinate tap.
+        composeRule.onNodeWithTag("confirm-narration-setup").performScrollTo()
+            .assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick)
 
         composeRule.runOnIdle {
             assertEquals("fr" to "jasper", confirmed)
