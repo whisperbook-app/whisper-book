@@ -9,6 +9,7 @@ import com.whisperbook.app.domain.model.Chapter
 import com.whisperbook.app.domain.model.ChapterPlanEntry
 import com.whisperbook.app.domain.model.CharacterVoiceAssignment
 import com.whisperbook.app.domain.model.ChapterVoiceAssignmentSnapshot
+import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.PlaybackCursor
 import com.whisperbook.app.domain.model.PlaybackPreparationProgress
 import com.whisperbook.app.domain.model.PlaybackNarrationReload
@@ -50,12 +51,18 @@ data class SynthesisRequest(
     val speed: Float,
     val cacheKey: String,
     val languageCode: String = "en",
+    /** Null = Automatic: the engine synthesizes the text in one call with model-chosen pauses. */
+    val pauses: PauseProfile? = null,
 )
+
+/** Where one phrase of [SynthesisRequest.text] sits in the returned audio (pauses excluded). */
+data class PhraseTiming(val charStart: Int, val charEnd: Int, val startMs: Long, val endMs: Long)
 
 data class SynthesisResult(
     val pcm16: ShortArray,
     val sampleRate: Int,
     val durationMs: Long,
+    val phraseTimings: List<PhraseTiming> = emptyList(),
 )
 
 /**

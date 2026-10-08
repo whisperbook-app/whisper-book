@@ -1,6 +1,7 @@
 package com.whisperbook.app.engine.audio
 
 import com.whisperbook.app.domain.SynthesisRequest
+import com.whisperbook.app.domain.model.PauseProfile
 import java.security.MessageDigest
 
 /**
@@ -21,6 +22,7 @@ object AudioCacheKey {
         speed: Float,
         sampleRate: Int,
         languageCode: String = "en",
+        pauses: PauseProfile? = null,
     ): String {
         require(voiceId.isNotBlank()) { "voiceId must not be blank" }
         require(modelVersion.isNotBlank()) { "modelVersion must not be blank" }
@@ -39,6 +41,8 @@ object AudioCacheKey {
         // Keep existing English audio reusable after the language-pack update. Every optional
         // language receives a distinct suffix, so French/Arabic can never collide with English.
         if (languageCode != DEFAULT_LANGUAGE_CODE) digest.updateField("lang:$languageCode")
+        // Automatic pauses keep pre-pause keys byte-identical so existing audio stays valid.
+        if (pauses != null) digest.updateField("pauses:${pauses.clauseMs}:${pauses.sentenceMs}")
         return digest.digest().toLowerHexString()
     }
 
@@ -54,6 +58,7 @@ object AudioCacheKey {
         speed = request.speed,
         sampleRate = sampleRate,
         languageCode = request.languageCode,
+        pauses = request.pauses,
     )
 
     /**
@@ -76,6 +81,7 @@ object AudioCacheKey {
             speed = request.speed,
             sampleRate = sampleRate,
             languageCode = request.languageCode,
+            pauses = request.pauses,
         )
     }
 
