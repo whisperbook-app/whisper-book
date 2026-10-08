@@ -16,6 +16,7 @@ import com.whisperbook.app.engine.audio.AppPrivateAudioSegmentStore
 import com.whisperbook.app.engine.document.OfflinePublicationExtractor
 import com.whisperbook.app.engine.metadata.AppPrivateCharacterMetadataCatalog
 import com.whisperbook.app.engine.metadata.CharacterMetadataCatalog
+import com.whisperbook.app.engine.tts.PhrasePauseTtsEngine
 import com.whisperbook.app.engine.tts.SherpaKittenTtsEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -84,7 +85,7 @@ object PreparationRuntime {
             database = database,
             publicationExtractor = OfflinePublicationExtractor(context),
             speakerAttributor = HeuristicSpeakerAttributor(),
-            ttsEngineFactory = LocalTtsEngineFactory { SherpaKittenTtsEngine(context) },
+            ttsEngineFactory = LocalTtsEngineFactory { PhrasePauseTtsEngine(SherpaKittenTtsEngine(context)) },
             audioSegmentStore = AppPrivateAudioSegmentStore(context),
             characterMetadataCatalog = AppPrivateCharacterMetadataCatalog(context),
             settingsFlow = settingsRepository.settings,
