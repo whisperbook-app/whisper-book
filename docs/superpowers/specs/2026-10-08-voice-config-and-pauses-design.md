@@ -93,7 +93,7 @@ Built-in pause defaults are `NarrationLanguage.defaultPauses`. They are starting
 | Language | Clause (`, ; :` `، ؛`) | Sentence (`. ! ? …` `؟`) |
 |---|---|---|
 | English (`en`) | 200 ms | 450 ms |
-| French (`fr`) | 220 ms | 500 ms |
+| French (`fr`) | 250 ms | 500 ms |
 | Arabic (`ar`) | 250 ms | 550 ms |
 
 ### Seeding and locking
@@ -194,7 +194,7 @@ onPauses, onTest)`. It is built from `ParchmentPanel`, `GoldenSettingsRow`, `Sto
 │ Voice pace      ◀  1.0×  ▶                 │  stepper over VOICE_PACES
 │ Phrasing        Short · Natural · Long     │  3-way segmented choice
 │ ▸ Advanced: pauses     French defaults     │  collapsed by default
-│   Comma pause     ──●──────  220 ms        │
+│   Comma pause     ──●──────  250 ms        │
 │   Sentence pause  ────●────  500 ms        │
 │   [ Automatic (model) ]  [ Reset ]         │
 │ [ Test Clara ]                             │
@@ -231,7 +231,7 @@ onPauses, onTest)`. It is built from `ParchmentPanel`, `GoldenSettingsRow`, `Sto
 
 ### Accessibility
 
-- Sliders announce their value, for example "Comma pause, 220 milliseconds".
+- Sliders announce their value, for example "Comma pause, 250 milliseconds".
 - The stepper buttons are at least 48 dp and announce "Voice pace 1.1 times".
 - The segmented phrasing control exposes `Role.RadioButton`.
 - Locked rows are disabled, and their state description gives the reason.

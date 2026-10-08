@@ -19,7 +19,7 @@
 - `VOICE_PACES = listOf(0.8f, 0.9f, 1.0f, 1.1f, 1.2f)`.
 - `PLAYBACK_SPEEDS = listOf(0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)`.
 - Clause pause range is 0–600 ms and sentence pause range is 150–1200 ms, both in 50 ms steps. Values are clamped when read.
-- Built-in pause defaults: en 200/450, fr 220/500, ar 250/550 (clause/sentence, in ms).
+- Built-in pause defaults: en 200/450, fr 250/500, ar 250/550 (all on the 50 ms grid, so normalization never alters a default) (clause/sentence, in ms).
 - Phrasing sizes are `NarrationTextChunker.CONFIGURABLE_SIZES` (80/160/240), and the default is 160.
 - `pauses == null` means Automatic. In that case synthesis output **and cache keys** must stay byte-identical to today's.
 - Lock message (exact text): `Voice settings are fixed once voices are generated`.
@@ -92,7 +92,7 @@ class NarrationProfileTest {
     @Test
     fun `language defaults match the spec`() {
         assertEquals(PauseProfile(200, 450), NarrationLanguage.ENGLISH.defaultPauses)
-        assertEquals(PauseProfile(220, 500), NarrationLanguage.FRENCH.defaultPauses)
+        assertEquals(PauseProfile(250, 500), NarrationLanguage.FRENCH.defaultPauses)
         assertEquals(PauseProfile(250, 550), NarrationLanguage.ARABIC.defaultPauses)
     }
 
@@ -183,7 +183,7 @@ In `NarrationLanguage`, add the constructor parameter `val defaultPauses: PauseP
 
 ```kotlin
 ENGLISH("en", "English", "English", PauseProfile(200, 450)),
-FRENCH("fr", "French", "Français", PauseProfile(220, 500)),
+FRENCH("fr", "French", "Français", PauseProfile(250, 500)),
 ARABIC("ar", "Arabic", "العربية", PauseProfile(250, 550)),
 ```
 
@@ -277,7 +277,7 @@ Rename every caller of `setSpeakingSpeed` to `setPlaybackSpeed`. To list them, r
     @Test
     fun `missing pause keys decode to built-in language defaults`() {
         val decoded = SettingsPreferencesCodec.decode(mutablePreferencesOf())
-        assertEquals(PauseProfile(220, 500), decoded.pauseDefaults["fr"])
+        assertEquals(PauseProfile(250, 500), decoded.pauseDefaults["fr"])
     }
 ```
 
@@ -625,8 +625,8 @@ class BookVoiceSettingsMapperTest {
 
     @Test
     fun `explicit pauses map to a profile`() {
-        val profile = entity(220, 500).toNarrationProfile()
-        assertEquals(PauseProfile(220, 500), profile.pauses)
+        val profile = entity(250, 500).toNarrationProfile()
+        assertEquals(PauseProfile(250, 500), profile.pauses)
         assertEquals(1.1f, profile.voicePace)
         assertEquals(240, profile.phrasingChars)
         assertEquals("fr", profile.languageCode)
@@ -634,7 +634,7 @@ class BookVoiceSettingsMapperTest {
 
     @Test
     fun `a half-null pair is treated as automatic`() {
-        assertNull(entity(220, null).toNarrationProfile().pauses)
+        assertNull(entity(250, null).toNarrationProfile().pauses)
         assertNull(entity(null, null).toNarrationProfile().pauses)
     }
 }
@@ -1255,7 +1255,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```kotlin
     @Test
     fun `plan uses the profile phrasing language and pauses`() {
-        val profile = NarrationProfile("fr", "v", voicePace = 1.1f, phrasingChars = 80, pauses = PauseProfile(220, 500))
+        val profile = NarrationProfile("fr", "v", voicePace = 1.1f, phrasingChars = 80, pauses = PauseProfile(250, 500))
         val text = List(6) { "Une phrase assez longue pour forcer un découpage, numéro $it." }.joinToString(" ")
 
         val units = NarrationSynthesisPlanner.plan(
@@ -1264,7 +1264,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
         )
 
         assertTrue(units.size > 1)
-        assertTrue(units.all { it.request.pauses == PauseProfile(220, 500) && it.request.languageCode == "fr" && it.request.speed == 1.1f })
+        assertTrue(units.all { it.request.pauses == PauseProfile(250, 500) && it.request.languageCode == "fr" && it.request.speed == 1.1f })
         val automatic = NarrationSynthesisPlanner.plan("p", text, voice, 1.1f, profile.copy(pauses = null), "m", 24_000)
         assertNotEquals(units.first().request.cacheKey, automatic.first().request.cacheKey)
     }
@@ -1415,7 +1415,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     fun `language change reseeds pauses only when they are still the previous defaults`() = runTest {
         val vm = viewModelWithBook(storyReviewConfirmed = false, pauses = PauseProfile(200, 450))
         vm.reseedBookPausesForLanguage("en", "fr"); advanceUntilIdle()
-        assertEquals(PauseProfile(220, 500), fakeLibrary.book(BOOK_ID).pauses)
+        assertEquals(PauseProfile(250, 500), fakeLibrary.book(BOOK_ID).pauses)
 
         vm.setBookPauses(PauseProfile(350, 700)); advanceUntilIdle()
         vm.reseedBookPausesForLanguage("fr", "ar"); advanceUntilIdle()
@@ -1560,7 +1560,7 @@ internal fun voiceConfigSummary(narratorName: String, voicePace: Float, phrasing
 class VoiceConfigSummaryTest {
     @Test
     fun `summary names pace phrasing and pause source`() {
-        val fr = PauseProfile(220, 500)
+        val fr = PauseProfile(250, 500)
         assertEquals("Clara · 1.0× · Natural · French pauses", voiceConfigSummary("Clara", 1.0f, 160, fr, fr, "French"))
         assertEquals("Clara · 1.2× · Long · Custom pauses", voiceConfigSummary("Clara", 1.2f, 240, PauseProfile(300, 600), fr, "French"))
         assertEquals("Clara · 0.8× · Short · Automatic pauses", voiceConfigSummary("Clara", 0.8f, 80, null, fr, "French"))
