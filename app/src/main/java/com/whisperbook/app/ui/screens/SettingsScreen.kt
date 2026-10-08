@@ -1,8 +1,8 @@
 package com.whisperbook.app.ui.screens
 
-import com.whisperbook.app.domain.NarrationTextChunker
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,42 +14,38 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.whisperbook.app.diagnostics.BetaDiagnostics
+import com.whisperbook.app.domain.NarrationTextChunker
 import com.whisperbook.app.domain.model.NarrationLanguage
 import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.VoicePace
 import com.whisperbook.app.ui.components.PapercraftButton
 import com.whisperbook.app.ui.components.PapercraftButtonVariant
-import com.whisperbook.app.ui.components.StorySlider
-import java.util.Locale
-import kotlin.math.roundToInt
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.whisperbook.app.diagnostics.BetaDiagnostics
 import com.whisperbook.app.ui.theme.WhisperbookTheme
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -238,7 +234,7 @@ private fun PauseDefaultsRow(
             )
             if (expanded) {
                 if (effective != null) {
-                    PauseDefaultSliders(code, effective, onChange)
+                    PauseSliderPair(effective, onChange, true, "pause-defaults-$code-clause", "pause-defaults-$code-sentence")
                 } else {
                     Text(
                         "The voice model decides pauses.",
@@ -262,43 +258,4 @@ private fun PauseDefaultsRow(
             }
         }
     }
-}
-
-@Composable
-private fun PauseDefaultSliders(code: String, pauses: PauseProfile, onChange: (PauseProfile?) -> Unit) {
-    val ink = WhisperbookTheme.colors.ink
-    var clause by remember(pauses) { mutableFloatStateOf(pauses.clauseMs.toFloat()) }
-    var sentence by remember(pauses) { mutableFloatStateOf(pauses.sentenceMs.toFloat()) }
-    fun commit() = onChange(PauseProfile(clause.roundToInt(), sentence.roundToInt()).normalized())
-
-    Text(
-        "Comma pause · ${clause.roundToInt()} ms",
-        color = ink,
-        style = WhisperbookTheme.typography.label,
-        modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
-    )
-    StorySlider(
-        value = clause,
-        onValueChange = { clause = it },
-        valueRange = PauseProfile.CLAUSE_RANGE.first.toFloat()..PauseProfile.CLAUSE_RANGE.last.toFloat(),
-        steps = 11,
-        valueDescription = { "Comma pause, ${it.roundToInt()} milliseconds" },
-        onValueChangeFinished = ::commit,
-        modifier = Modifier.fillMaxWidth().testTag("pause-defaults-$code-clause"),
-    )
-    Text(
-        "Sentence pause · ${sentence.roundToInt()} ms",
-        color = ink,
-        style = WhisperbookTheme.typography.label,
-        modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
-    )
-    StorySlider(
-        value = sentence,
-        onValueChange = { sentence = it },
-        valueRange = PauseProfile.SENTENCE_RANGE.first.toFloat()..PauseProfile.SENTENCE_RANGE.last.toFloat(),
-        steps = 20,
-        valueDescription = { "Sentence pause, ${it.roundToInt()} milliseconds" },
-        onValueChangeFinished = ::commit,
-        modifier = Modifier.fillMaxWidth().testTag("pause-defaults-$code-sentence"),
-    )
 }

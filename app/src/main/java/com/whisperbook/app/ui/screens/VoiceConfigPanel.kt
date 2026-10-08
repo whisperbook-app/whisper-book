@@ -250,7 +250,7 @@ internal fun VoiceConfigPanel(
         )
         if (expanded && !locked) {
             if (pauses != null) {
-                PauseSliders(pauses, onPauses, interactive)
+                PauseSliderPair(pauses, onPauses, interactive, "pause-clause-slider", "pause-sentence-slider")
                 PapercraftButton(
                     text = "Automatic (model)",
                     onClick = { onPauses(null) },
@@ -296,7 +296,13 @@ internal fun VoiceConfigPanel(
 }
 
 @Composable
-private fun PauseSliders(pauses: PauseProfile, onPauses: (PauseProfile?) -> Unit, enabled: Boolean) {
+internal fun PauseSliderPair(
+    pauses: PauseProfile,
+    onPauses: (PauseProfile) -> Unit,
+    enabled: Boolean,
+    clauseTag: String,
+    sentenceTag: String,
+) {
     val colors = WhisperbookTheme.colors
     var clause by remember(pauses) { mutableFloatStateOf(pauses.clauseMs.toFloat()) }
     var sentence by remember(pauses) { mutableFloatStateOf(pauses.sentenceMs.toFloat()) }
@@ -316,7 +322,7 @@ private fun PauseSliders(pauses: PauseProfile, onPauses: (PauseProfile?) -> Unit
         enabled = enabled,
         valueDescription = { "Comma pause, ${it.roundToInt()} milliseconds" },
         onValueChangeFinished = ::commit,
-        modifier = Modifier.fillMaxWidth().testTag("pause-clause-slider"),
+        modifier = Modifier.fillMaxWidth().testTag(clauseTag),
     )
     Text(
         text = "Sentence pause · ${sentence.roundToInt()} ms",
@@ -332,7 +338,7 @@ private fun PauseSliders(pauses: PauseProfile, onPauses: (PauseProfile?) -> Unit
         enabled = enabled,
         valueDescription = { "Sentence pause, ${it.roundToInt()} milliseconds" },
         onValueChangeFinished = ::commit,
-        modifier = Modifier.fillMaxWidth().testTag("pause-sentence-slider"),
+        modifier = Modifier.fillMaxWidth().testTag(sentenceTag),
     )
 }
 
