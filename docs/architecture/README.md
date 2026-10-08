@@ -2,7 +2,7 @@
 
 Whisperbook is an offline-first Android application organized as a single Gradle module with explicit package boundaries. The architecture optimizes for three product invariants:
 
-1. A selected book and every derived artifact remain on the device.
+1. Import, parsing and bundled narration remain on-device; optional cloud narration requires explicit provider/voice selection.
 2. Playback can start after the opening audio is ready, without waiting for the whole book.
 3. Background work, process recreation, and chapter transitions do not lose durable progress.
 
@@ -24,6 +24,7 @@ Editable diagrams.net source: [system-architecture.drawio](diagrams/system-archi
 | `engine.attribution` | Dialogue scanning, speaker attribution, alias handling, first-person narration detection, and confidence-bearing character profiles | `DialogueScanner`, `HeuristicSpeakerAttributor`, `CharacterProfileInferencer` |
 | `engine.metadata` | Atomic, versioned, app-private character discovery mirror with per-chapter contributions | `AppPrivateCharacterMetadataCatalog` |
 | `engine.preparation` | Durable, staged background preparation and chapter prefetch | `ProductionPreparationCoordinator`, `PreparationWorker`, `SequentialChapterAudioPreparer` |
+| `engine.speech` | Versioned plugin registry, model-pack installation, Android engines and optional BYOK providers | `SpeechLibrary`, `NarrationEngineRegistry`, `ModelPackInstaller` |
 | `engine.tts` | Embedded model validation and local speech generation | `SherpaKittenTtsEngine`, `SupertonicAssets` |
 | `engine.audio` | WAV persistence, cache keys, on-demand generation, and voice previews | `AppPrivateAudioSegmentStore`, `LocalAudioGenerationCoordinator`, `LocalVoicePreviewPlayer` |
 | `data` | Room/DataStore persistence and repository implementations | `WhisperBookDatabase`, `RoomLibraryRepository`, `DataStoreSettingsRepository` |
@@ -100,9 +101,11 @@ Editable diagrams.net source: [offline-pipeline.drawio](diagrams/offline-pipelin
 
 ## Privacy and trust boundary
 
-The Android manifest explicitly removes `INTERNET` and `ACCESS_NETWORK_STATE`, including declarations that could arrive through transitive manifests. Cleartext traffic is disabled, backup and device transfer are disabled, services are not exported, and selected documents are copied into private app storage.
+The Android manifest permits `INTERNET` and `ACCESS_NETWORK_STATE` for explicit model downloads and user-selected cloud speech. The bundled narration path requires neither. Cleartext traffic is disabled, backup and device transfer are disabled, services are not exported, and selected documents are copied into private app storage.
 
-Build tooling is outside this runtime boundary: Gradle may access configured artifact repositories while resolving dependencies. The installed app itself has no networking permission.
+Build tooling is outside this runtime boundary: Gradle may access configured artifact repositories while resolving dependencies. The installed app never sends book text unless the user chooses a cloud provider voice or an installed Android speech service.
+
+The [narration plugin guide](NARRATION_PLUGINS.md) defines model-pack validation, credentials, provider errors, engine identity verification and concurrency. Existing diagrams now distinguish the optional external services from the offline path.
 
 See [PRIVACY.md](../../PRIVACY.md) for the user-facing privacy contract.
 

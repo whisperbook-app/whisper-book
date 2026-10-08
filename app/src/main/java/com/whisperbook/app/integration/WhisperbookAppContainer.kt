@@ -51,7 +51,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The single process-scoped dependency graph. Nothing here requires or requests network access. */
+/** Process-scoped graph. Network use is explicit in the speech library and cloud voice selection. */
 class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable {
     private val appContext = context.applicationContext
     private val maintenanceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -67,9 +67,11 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
     )
     override val settingsRepository = DataStoreSettingsRepository(appContext.whisperBookSettingsDataStore)
     override val audioSegmentStore = AppPrivateAudioSegmentStore(appContext)
-    override val availableVoices = SherpaKittenTtsEngine.KITTEN_VOICES
+    override val speechLibrary = com.whisperbook.app.engine.speech.SpeechLibrary(appContext)
+    override val availableVoices get() = speechLibrary.voices.value
+    override val availableVoicesFlow get() = speechLibrary.voices
     override val ttsModelVersion: String = SherpaKittenTtsEngine.MODEL_VERSION
-    private val sharedTtsEngine = ProcessScopedLocalTtsEngine(SherpaKittenTtsEngine(appContext))
+    private val sharedTtsEngine = speechLibrary.registry
     private val voicePreviewCache = AppPrivateVoicePreviewCache(
         context = appContext,
         modelVersion = ttsModelVersion,
@@ -102,6 +104,7 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
         ttsEngineFactory = { sharedTtsEngine },
         settingsFlow = settingsRepository.settings,
         awaitNarrationProfiles = { narrationProfilesReady.await() },
+        voiceCatalog = { availableVoices },
     )
     override val bookMp3Exporter = FfmpegBookMp3Exporter(
         context = appContext,
@@ -298,6 +301,10 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
             require(languageCode in NarrationLanguage.supportedCodes) { "Unsupported narration language" }
             val book = database.bookDao().getById(bookId) ?: error("This book is no longer in the library")
             if (book.narrationLanguageCode == languageCode) return@withContext
+            val assignedIds = database.voiceAssignmentDao().getForBook(bookId).map { it.voiceId }
+            check(assignedIds.all { id -> availableVoices.any { it.id == id && languageCode in it.languages } }) {
+                "Choose voices that support the new language before changing this book's language."
+            }
             val chapterIds = database.chapterDao().getHeadersForBook(bookId).mapTo(linkedSetOf()) { it.id }
             val playbackReload = playbackGateway.invalidateNarrationProfile(bookId, chapterIds)
             database.withTransaction {
@@ -500,6 +507,7 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
             File(appContext.filesDir, "publications"),
             File(appContext.filesDir, "audio"),
             File(appContext.noBackupFilesDir, "whisperbook/tts"),
+            File(appContext.noBackupFilesDir, "whisperbook/model-packs"),
         ).sumOf(File::recursiveByteCount)
     }
 
@@ -508,7 +516,7 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
         PlaybackRuntime.installCheckpointSink(null)
         voicePreviewPlayer.close()
         (playbackGateway as ControllerBackedPlaybackGateway).close()
-        sharedTtsEngine.shutdown()
+        speechLibrary.close()
         database.close()
     }
 }

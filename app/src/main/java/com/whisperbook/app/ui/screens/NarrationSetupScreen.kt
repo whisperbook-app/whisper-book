@@ -44,7 +44,7 @@ fun NarrationSetupScreen(
     val selectedVoice = appState.voiceOptions.firstOrNull {
         it.id == appState.narrationSetupNarratorVoiceId
     }
-    val bookReady = appState.currentBookTitle.isNotBlank() && selectedVoice != null
+    val bookReady = appState.currentBookTitle.isNotBlank() && selectedVoice?.available == true && appState.narrationSetupLanguageCode in selectedVoice.languages
     val canEdit = appState.narrationSetupRequired && !appState.isBusy
 
     Column(
@@ -157,7 +157,7 @@ fun NarrationSetupScreen(
             )
         }
         Text(
-            text = "Language and voice generation stay private on this device.",
+            text = if (selectedVoice?.requiresNetwork == true) "${selectedVoice.sourceLabel}. Starting sends book passages to this provider and may incur charges." else "Offline voices generate narration on this device.",
             color = WhisperbookTheme.colors.paper,
             style = WhisperbookTheme.typography.label,
             textAlign = TextAlign.Center,
@@ -178,6 +178,7 @@ fun NarrationSetupScreen(
         VoicePickerSheet(
             characterName = "Narrator",
             voices = appState.voiceOptions,
+            languageCode = appState.narrationSetupLanguageCode,
             selectedVoiceId = appState.narrationSetupNarratorVoiceId,
             onDismiss = { choosingNarrator = false },
             onPreviewVoice = { voice -> appState.previewNarrationSetupVoice(voice.id) },

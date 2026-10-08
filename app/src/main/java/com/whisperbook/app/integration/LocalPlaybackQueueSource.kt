@@ -41,6 +41,7 @@ class LocalPlaybackQueueSource(
     private val expectedSampleRate: Int = SherpaKittenTtsEngine.EXPECTED_SAMPLE_RATE,
     private val settingsFlow: Flow<AppSettings> = flowOf(AppSettings()),
     private val awaitNarrationProfiles: suspend () -> Unit = {},
+    private val voiceCatalog: () -> List<VoiceDescriptor> = { voices },
 ) : PlaybackQueueSource {
     override suspend fun load(bookId: String, chapterId: String?): Result<PlaybackChapterQueue> =
         withContext(Dispatchers.IO) {
@@ -251,6 +252,7 @@ class LocalPlaybackQueueSource(
         speakerIds: List<String>,
         characters: Map<String, StoryCharacterEntity>,
     ): Map<String, ResolvedVoice> {
+        val voices = voiceCatalog()
         check(voices.isNotEmpty()) { "No embedded voices are available" }
         check(characters.values.all { it.bookId == bookId }) {
             "This chapter references a character outside its book"
@@ -283,7 +285,7 @@ class LocalPlaybackQueueSource(
             ?.toDomain()
             ?.takeIf { it.path?.let(::File)?.isFile == true }
             ?.let { return it }
-        return LocalAudioGenerationCoordinator.run {
+        return LocalAudioGenerationCoordinator.run(passage.request) {
             requireNarrationProfileRevision(bookId, expectedProfileRevision)
             val completed = database.audioSegmentDao().findByCacheKey(cacheKey)
                 ?.takeIf { it.state == AudioSegmentState.READY.name }
@@ -343,6 +345,7 @@ class LocalPlaybackQueueSource(
                 throw cancellation
             } catch (failure: Throwable) {
                 database.audioSegmentDao().updateState(cacheKey, AudioSegmentState.FAILED.name, null)
+                if (passage.request.voice.requiresNetwork) throw com.whisperbook.app.engine.speech.CloudNarrationPausedException(failure)
                 throw failure
             }
         }

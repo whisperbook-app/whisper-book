@@ -1,3 +1,8 @@
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -34,6 +39,50 @@ fun gitValue(vararg arguments: String): String = runCatching {
 
 val gitCommit = gitValue("rev-parse", "--short=12", "HEAD").ifBlank { "unknown" }
 val gitDirty = gitValue("status", "--porcelain").isNotBlank()
+
+// Isolate sherpa's ORT C runtime (1.27.0) from the app's ORT Java runtime (1.28.0).
+// The equal-length SONAME/DT_NEEDED substitution preserves ELF offsets and code sections.
+abstract class PrepareSpeechRuntimeAar : DefaultTask() {
+    @get:InputFile abstract val inputAar: RegularFileProperty
+    @get:OutputFile abstract val outputAar: RegularFileProperty
+
+    @TaskAction fun prepare() {
+        val input = inputAar.get().asFile
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(digest == "03f9c4df965f21c71269365a7951a7f23b5696fddd093fa318c80d65550ab780") {
+            "Review the speech runtime transformation when updating the source AAR."
+        }
+        val oldName = "libonnxruntime.so".toByteArray() + byteArrayOf(0)
+        val newName = "libwb_sherpa__.so".toByteArray() + byteArrayOf(0)
+        check(oldName.size == newName.size)
+        val output = outputAar.get().asFile
+        output.parentFile.mkdirs()
+        ZipInputStream(input.inputStream()).use { archive ->
+            ZipOutputStream(output.outputStream()).use { target ->
+                while (true) {
+                    val entry = archive.nextEntry ?: break
+                    val name = entry.name.replace("/libonnxruntime.so", "/libwb_sherpa__.so")
+                    val bytes = archive.readBytes()
+                    if (entry.name.endsWith(".so")) {
+                        for (offset in 0..(bytes.size - oldName.size)) {
+                            if (oldName.indices.all { bytes[offset + it] == oldName[it] }) {
+                                newName.copyInto(bytes, offset)
+                            }
+                        }
+                    }
+                    target.putNextEntry(ZipEntry(name).apply { time = 0L })
+                    target.write(bytes)
+                    target.closeEntry()
+                }
+            }
+        }
+    }
+}
+val speechRuntimeAar = tasks.register<PrepareSpeechRuntimeAar>("prepareSpeechRuntimeAar") {
+    inputAar.set(layout.projectDirectory.file("libs/sherpa-onnx-1.13.4.aar"))
+    outputAar.set(layout.buildDirectory.file("speech-runtime/sherpa-onnx-1.13.4-isolated.aar"))
+}
 
 android {
     namespace = "com.whisperbook.app"
@@ -201,6 +250,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json")
+
+    implementation(files(speechRuntimeAar.flatMap { it.outputAar }).builtBy(speechRuntimeAar))
+    implementation("org.apache.commons:commons-compress:1.28.0")
 
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
 

@@ -390,7 +390,7 @@ private fun ChangeVoiceButton(member: CastMemberUi, onClick: () -> Unit) {
 @Composable
 internal fun SettingsMoonHeader(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxWidth().height(82.dp)) {
-        com.whisperbook.app.ui.components.OfflineBadge(
+        if (!cloudNarrationEnabled()) com.whisperbook.app.ui.components.OfflineBadge(
             text = "Offline",
             modifier = Modifier.align(Alignment.TopStart),
         )

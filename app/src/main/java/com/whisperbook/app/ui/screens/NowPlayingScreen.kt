@@ -138,7 +138,7 @@ fun NowPlayingScreen(
 @Composable
 private fun PlayerHeader(onSettings: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(49.dp).padding(horizontal = 10.dp)) {
-        CompactOfflineBadge(Modifier.align(Alignment.CenterStart))
+        if (!cloudNarrationEnabled()) CompactOfflineBadge(Modifier.align(Alignment.CenterStart))
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "Whisperbook",

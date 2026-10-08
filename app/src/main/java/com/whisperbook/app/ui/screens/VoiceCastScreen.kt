@@ -199,6 +199,7 @@ fun VoiceCastScreen(
             VoicePickerSheet(
                 characterName = member.character,
                 voices = appState.voiceOptions,
+                languageCode = appState.narrationLanguageCode,
                 selectedVoiceId = member.voiceId,
                 onDismiss = { choosingVoiceFor = null },
                 onPreviewVoice = { voice ->

@@ -18,6 +18,8 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +37,9 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val speechLibrary = LocalSpeechLibrary.current
+    var showingLibrary by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (showingLibrary && speechLibrary != null) VoiceLibrarySheet(speechLibrary) { showingLibrary = false }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(horizontal = 13.dp, vertical = 5.dp),
@@ -42,6 +47,12 @@ fun SettingsScreen(
     ) {
         item {
             SettingsMoonHeader()
+        }
+        if (speechLibrary != null) item {
+            GoldenSettingsSection("Voices") {
+                GoldenSettingsRow("Voice library", value = "Explore", icon = Icons.Outlined.Tune, onClick = { showingLibrary = true })
+                Text("Offline downloads, Android voices and optional cloud narration.", color = WhisperbookTheme.colors.ink, style = WhisperbookTheme.typography.body)
+            }
         }
         item {
             GoldenSettingsSection("Playback & preparation") {

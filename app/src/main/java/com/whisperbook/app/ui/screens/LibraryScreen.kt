@@ -76,7 +76,7 @@ fun LibraryScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         StageTopBar(title = "Your Library")
-        OfflineBadge("Offline", icon = Icons.Outlined.CloudOff)
+        if (!cloudNarrationEnabled()) OfflineBadge("Offline", icon = Icons.Outlined.CloudOff)
         PapercraftButton(
             text = "Add a book",
             onClick = onImport,

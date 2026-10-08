@@ -39,11 +39,17 @@ class LocalVoicePreviewPlayer internal constructor(
             audioSink.stop()
             // Installation previews are currently pre-generated in English. Other language
             // packs synthesize their own localized sample so an English clip is never replayed.
-            previewCache?.takeIf { languageCode == "en" }?.read(voice, speed)?.let { cached ->
+            val cacheVoice = if (voice.modelVersion == null) voice else voice.copy(
+                id = voice.id + ":sample:" + AudioCacheKey.create(text, voice.id, voice.speakerIndex,
+                    voice.modelVersion, speed, 44_100, languageCode),
+            )
+            val eligibleCache = previewCache?.takeIf { languageCode == "en" || voice.modelVersion != null }
+            eligibleCache?.read(cacheVoice, speed)?.let { cached ->
                 audioSink.play(cached.pcm16, cached.sampleRate)
                 return@withLock
             }
-            val result = LocalAudioGenerationCoordinator.run {
+            val request = SynthesisRequest(text, voice, speed, "preview:${voice.id}", languageCode)
+            val result = LocalAudioGenerationCoordinator.run(request) {
                 // Keep the preview responsive by avoiding CPU contention with WorkManager or
                 // on-demand chapter synthesis. Waiting for the current passage remains cancellable.
                 ttsEngine.warmUp().getOrThrow()
@@ -57,6 +63,7 @@ class LocalVoicePreviewPlayer internal constructor(
                     ),
                 ).getOrThrow()
             }
+            eligibleCache?.write(cacheVoice, speed, VoicePreviewClip(result.pcm16, result.sampleRate))
             audioSink.play(result.pcm16, result.sampleRate)
         }
     }

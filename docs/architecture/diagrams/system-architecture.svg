@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="980" viewBox="0 0 1200 980" role="img" aria-labelledby="title desc">
   <title id="title">Whisperbook system architecture</title>
   <desc id="desc">Layered architecture showing Compose UI, application orchestration, offline processing engines, persistence, and Media3 playback inside the Android device trust boundary.</desc>
   <defs>
@@ -9,12 +9,12 @@
       .title{font:700 34px Georgia,serif;fill:#10253D}.subtitle{font:500 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#526174}.layer{font:700 14px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:1.6px;fill:#245D88}.h{font:700 18px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#10253D}.b{font:500 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#526174}.edge{fill:none;stroke:#526174;stroke-width:2.2;marker-end:url(#arrow)}
     </style>
   </defs>
-  <rect width="1200" height="760" rx="28" fill="#F7EDD7"/>
+  <rect width="1200" height="980" rx="28" fill="#F7EDD7"/>
   <text x="56" y="61" class="title">System architecture</text>
-  <text x="56" y="90" class="subtitle">Every runtime dependency remains inside the Android device boundary.</text>
+  <text x="56" y="90" class="subtitle">Offline by default. External speech and model downloads require explicit choices.</text>
   <rect x="40" y="116" width="1120" height="604" rx="22" fill="#FFF8E8" stroke="#10253D" stroke-width="3" stroke-dasharray="10 7"/>
   <rect x="73" y="101" width="242" height="31" rx="15" fill="#10253D"/>
-  <text x="194" y="122" text-anchor="middle" fill="#F7EDD7" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13" font-weight="700">ANDROID DEVICE · NO NETWORK</text>
+  <text x="194" y="122" text-anchor="middle" fill="#F7EDD7" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13" font-weight="700">ANDROID · OFFLINE DEFAULT</text>
 
   <text x="72" y="168" class="layer">PRESENTATION</text>
   <rect x="72" y="184" width="1056" height="92" rx="16" fill="#E5EFF5" stroke="#245D88" stroke-width="2"/>
@@ -35,7 +35,7 @@
   <text x="828" y="366" class="h">Domain ports &amp; models</text>
   <text x="828" y="393" class="b">Stable interfaces around storage and engines</text>
 
-  <text x="72" y="470" class="layer">OFFLINE ENGINES</text>
+  <text x="72" y="470" class="layer">PROCESSING + NARRATION ADAPTERS</text>
   <rect x="72" y="486" width="202" height="112" rx="16" fill="#F9E2DB" stroke="#C8674B" stroke-width="2"/>
   <text x="94" y="520" class="h">Document engine</text>
   <text x="94" y="545" class="b">SAF · EPUB · PDF</text>
@@ -49,9 +49,9 @@
   <text x="542" y="545" class="b">WorkManager stages</text>
   <text x="542" y="568" class="b">Resume &amp; prefetch</text>
   <rect x="744" y="486" width="202" height="112" rx="16" fill="#F9E2DB" stroke="#C8674B" stroke-width="2"/>
-  <text x="766" y="520" class="h">Speech</text>
-  <text x="766" y="545" class="b">Supertonic 3 INT8</text>
-  <text x="766" y="568" class="b">ORT NNAPI/CPU · WAV</text>
+  <text x="766" y="520" class="h">Speech registry</text>
+  <text x="766" y="545" class="b">Supertonic · Kitten</text>
+  <text x="766" y="568" class="b">Android / cloud adapters</text>
   <rect x="968" y="486" width="160" height="112" rx="16" fill="#DCE8ED" stroke="#245D88" stroke-width="2"/>
   <text x="990" y="520" class="h">Playback</text>
   <text x="990" y="545" class="b">Media3 service</text>
@@ -63,7 +63,7 @@
   <rect x="438" y="652" width="322" height="48" rx="13" fill="#10253D"/>
   <text x="599" y="682" text-anchor="middle" fill="#F7EDD7" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="15" font-weight="700">DataStore · preferences</text>
   <rect x="804" y="652" width="324" height="48" rx="13" fill="#10253D"/>
-  <text x="966" y="682" text-anchor="middle" fill="#F7EDD7" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="15" font-weight="700">App files · books, previews, WAV</text>
+  <text x="966" y="682" text-anchor="middle" fill="#F7EDD7" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="15" font-weight="700">Files + Keystore · models, keys, WAV</text>
 
   <path class="edge" d="M600 276V319"/>
   <path class="edge" d="M394 380H427"/>
@@ -77,4 +77,13 @@
   <path class="edge" d="M621 598V618H233V641"/>
   <path class="edge" d="M845 598V641"/>
   <path class="edge" d="M1048 598V641"/>
+  <text x="72" y="790" class="layer">OPTIONAL EXTERNAL SERVICES · EXPLICIT USER ACTION ONLY</text>
+  <rect x="72" y="814" width="450" height="94" rx="16" fill="#F9E2DB" stroke="#C8674B" stroke-width="2"/>
+  <text x="98" y="850" class="h">HTTPS model publisher</text>
+  <text x="98" y="878" class="b">Validated data downloads · no book text sent</text>
+  <rect x="610" y="814" width="518" height="94" rx="16" fill="#F9E2DB" stroke="#C8674B" stroke-width="2"/>
+  <text x="636" y="850" class="h">OpenAI / Gemini HTTPS speech</text>
+  <text x="636" y="878" class="b">Selected passages · user key · provider charges</text>
+  <path class="edge" stroke-dasharray="7 5" d="M845 598H1145V752H300V802"/>
+  <path class="edge" stroke-dasharray="7 5" d="M1145 752H870V802"/>
 </svg>

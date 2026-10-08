@@ -1,6 +1,6 @@
 # Offline TTS artifacts
 
-Whisperbook bundles its Android speech runtime and multilingual model files so the installed app never downloads model weights. English is enabled by default; the optional French (`fr`) and Arabic (`ar`) language-pack controls activate the corresponding Supertonic language code against those same local weights. The app code pins the combined inference identity as `supertonic-3-int8-2026-05-11+onnxruntime-1.28.0-nnapi`; changing either artifact must also change that identity so incompatible cached audio is regenerated.
+Whisperbook bundles its Android speech runtime and multilingual model files so the offline default needs no model download. Optional downloads are documented in [DOWNLOADABLE_MODELS.md](DOWNLOADABLE_MODELS.md). English is enabled by default; the optional French (`fr`) and Arabic (`ar`) language-pack controls activate the corresponding Supertonic language code against those same local weights. The app code pins the combined inference identity as `supertonic-3-int8-2026-05-11+onnxruntime-1.28.0-nnapi`; changing either artifact must also change that identity so incompatible cached audio is regenerated.
 
 ## ONNX Runtime Android
 
@@ -11,7 +11,7 @@ Whisperbook bundles its Android speech runtime and multilingual model files so t
 - License copy: `docs/licenses/onnxruntime-1.28.0-LICENSE`
 - Execution policy: request NNAPI with native NCHW layout on API 29+, disable NNAPI's reference CPU, leave unsupported graph partitions on ONNX Runtime CPU, and recreate the complete runtime on CPU if accelerated initialization/execution fails or representative partial offload is clearly too slow.
 
-The direct inference flow follows the MIT-licensed Supertonic reference implementation. Its readers for the sherpa-onnx binary indexer and voice-style formats retain the upstream Apache-2.0 attribution in `docs/licenses/sherpa-onnx-1.13.4-LICENSE`; the old sherpa Android AAR in `app/libs/` is not a Gradle dependency and is not packaged in the app.
+The direct inference flow follows the MIT-licensed Supertonic reference implementation. Its readers for the sherpa-onnx binary indexer and voice-style formats retain the upstream Apache-2.0 attribution in `docs/licenses/sherpa-onnx-1.13.4-LICENSE`; the sherpa Android AAR in `app/libs/` is now also used for optional Kitten model packs, with a separately named native ORT runtime. See [additional artifact obligations](DOWNLOADABLE_MODELS.md).
 
 ## Supertonic 3 English INT8 model
 

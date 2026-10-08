@@ -87,6 +87,7 @@ class ControllerBackedPlaybackGateway(
     }
 
     override val cursor: StateFlow<PlaybackCursor?> = PlaybackRuntime.cursor
+    override val narrationError = MutableStateFlow<Pair<String, String>?>(null)
     override val preparationProgress = MutableStateFlow<PlaybackPreparationProgress?>(null)
 
     override suspend fun playBook(bookId: String, chapterId: String?) =
@@ -99,6 +100,7 @@ class ControllerBackedPlaybackGateway(
     ) {
         Log.i(LOG_TAG, "playBook book=$bookId chapter=$chapterId")
         BetaDiagnostics.info("playback_requested", mapOf("has_chapter" to (chapterId != null)))
+        narrationError.value = null
         val requestedAtMs = SystemClock.elapsedRealtime()
         val generation = queueGeneration.incrementAndGet()
         withContext(Dispatchers.Main.immediate) {
@@ -165,7 +167,10 @@ class ControllerBackedPlaybackGateway(
                 throw cancellation
             } catch (failure: Throwable) {
                 if (!firstQueueReady.isCompleted) firstQueueReady.completeExceptionally(failure)
-                if (generation == queueGeneration.get()) preparationProgress.value = null
+                if (generation == queueGeneration.get()) {
+                    preparationProgress.value = null
+                    narrationError.value = bookId to (failure.message ?: "Narration stopped. Try again when the selected voice is available.")
+                }
             }
         }
         try {
@@ -328,8 +333,14 @@ class ControllerBackedPlaybackGateway(
         val generation = queueGeneration.get()
         nextChapterJob = continuationScope.launch {
             var prefetched = false
+            var allowAutomaticRetry = true
             try {
-                val nextQueue = queueSource.loadNext(current.bookId, current.chapterId).getOrNull()
+                val loaded = queueSource.loadNext(current.bookId, current.chapterId)
+                if (loaded.exceptionOrNull() is com.whisperbook.app.engine.speech.CloudNarrationPausedException) {
+                    allowAutomaticRetry = false
+                    narrationError.value = current.bookId to (loaded.exceptionOrNull()?.message ?: "Cloud narration paused.")
+                }
+                val nextQueue = loaded.getOrNull()
                     ?: return@launch
                 if (generation != queueGeneration.get()) return@launch
                 val nextItems = withContext(Dispatchers.Default) {
@@ -359,7 +370,7 @@ class ControllerBackedPlaybackGateway(
                 // Do not latch the failed prefetch forever; a later playback callback can retry
                 // after that chapter's character catalog and voice assignments arrive.
                 if (
-                    !prefetched &&
+                    !prefetched && allowAutomaticRetry &&
                     generation == queueGeneration.get() &&
                     prefetchedAfterChapterKey == chapterKey
                 ) {

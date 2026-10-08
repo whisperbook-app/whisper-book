@@ -109,6 +109,14 @@ data class VoiceDescriptor(
     val embedded: Boolean = true,
     val gender: CharacterGender = CharacterGender.UNKNOWN,
     val vocalAge: VocalAge = VocalAge.UNKNOWN,
+    val engineId: String = "supertonic",
+    val modelId: String = "supertonic-3",
+    // Null preserves the exact legacy cache identity for bundled voices.
+    val modelVersion: String? = null,
+    val languages: Set<String> = setOf("en", "fr", "ar"),
+    val requiresNetwork: Boolean = false,
+    val available: Boolean = true,
+    val sourceLabel: String = "Supertonic 3 · Offline",
 )
 
 @Immutable

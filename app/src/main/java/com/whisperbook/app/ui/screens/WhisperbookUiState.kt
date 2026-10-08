@@ -145,6 +145,10 @@ data class VoiceOptionUi(
     val id: String,
     val displayName: String,
     val portraitRes: Int,
+    val sourceLabel: String = "Supertonic 3 · Offline",
+    val languages: Set<String> = setOf("en", "fr", "ar"),
+    val requiresNetwork: Boolean = false,
+    val available: Boolean = true,
 )
 
 enum class SpeakerRole { Narrator, Elara, Fox }
@@ -426,7 +430,7 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
             voiceOptions.clear()
             voiceOptions.addAll(
                 snapshot.voices.map { voice ->
-                    VoiceOptionUi(voice.id, voice.displayName, voiceAvatarRes(voice.id))
+                    VoiceOptionUi(voice.id, voice.displayName, voiceAvatarRes(voice.id), voice.sourceLabel, voice.languages, voice.requiresNetwork, voice.available)
                 },
             )
             synchronizedVoices = snapshot.voices
@@ -1045,12 +1049,11 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
     }
 
     fun cycleVoice(characterId: String) {
-        val index = cast.indexOfFirst { it.id == characterId }
-        if (index < 0 || voiceOptions.isEmpty()) return
-        val member = cast[index]
-        val currentIndex = voiceOptions.indexOfFirst { it.id == member.voiceId }.coerceAtLeast(0)
-        val next = voiceOptions[(currentIndex + 1) % voiceOptions.size]
-        assignVoice(characterId, next.id)
+        val member = cast.firstOrNull { it.id == characterId } ?: return
+        val candidates = voiceOptions.filter { it.available && !it.requiresNetwork && narrationLanguageCode in it.languages }
+        if (candidates.isEmpty()) return
+        val index = candidates.indexOfFirst { it.id == member.voiceId }.coerceAtLeast(0)
+        assignVoice(characterId, candidates[(index + 1) % candidates.size].id)
     }
 
     fun assignVoice(

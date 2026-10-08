@@ -1082,45 +1082,40 @@ internal class PreparationStageRunner(
         if (characters.isEmpty()) {
             throw PreparationPipelineException("characters-missing", "No story characters are available", false)
         }
-        val voiceIds = voices.mapTo(hashSetOf(), VoiceDescriptor::id)
-        val assignments = database.voiceAssignmentDao()
-            .getForBook(bookId)
-            .associateBy { it.characterId }
-        val preferredNarratorVoice = database.bookDao().getById(bookId)
-            ?.preferredNarratorVoiceId
-            ?.let { preferredId -> voices.firstOrNull { it.id == preferredId } }
+        val assignments = database.voiceAssignmentDao().getForBook(bookId).associateBy { it.characterId }
+        val book = database.bookDao().getById(bookId) ?: error("This book is no longer available")
+        val preferredId = book.preferredNarratorVoiceId ?: dependencies.narratorVoiceId
+        val preferredNarratorVoice = voices.firstOrNull { it.id == preferredId }
+            ?: error("Restore the selected narrator's engine or choose another narrator.")
         val narratorVoice = preferredNarratorVoice
-            ?: voices.firstOrNull { it.id == dependencies.narratorVoiceId }
-            ?: voices.first()
+        // Explicit narrator selection bounds automatic casting to that same model/provider.
+        val castingVoices = voices.filter {
+            it.engineId == narratorVoice.engineId && it.modelId == narratorVoice.modelId &&
+                it.available && book.narrationLanguageCode in it.languages
+        }
         val orderedCharacters = characters.sortedWith(
             compareBy(
                 { it.character.colorRole != CharacterColorRole.NARRATOR.name },
                 { it.character.id },
             ),
         )
-        val usedVoiceIds = assignments.values.mapNotNullTo(linkedSetOf()) { assignment ->
-            assignment.voiceId.takeIf { voiceId ->
-                voiceId in voiceIds && assignment.modelVersion == dependencies.modelVersion
-            }
-        }
+        val usedVoiceIds = assignments.values.mapTo(linkedSetOf()) { it.voiceId }
         database.withTransaction {
             orderedCharacters.forEach { character ->
                 val existing = assignments[character.character.id]
-                if (
-                    existing != null &&
-                    existing.voiceId in voiceIds &&
-                    existing.modelVersion == dependencies.modelVersion
-                ) {
+                if (existing != null) {
+                    // Never rewrite saved assignments because a model was updated or removed.
                     usedVoiceIds += existing.voiceId
                     return@forEach
                 }
+                check(castingVoices.isNotEmpty()) { "Restore or enable the selected narrator in Voice library." }
                 val voice = existing?.voiceId?.let { id -> voices.firstOrNull { it.id == id } }
                     ?: preferredNarratorVoice?.takeIf {
                         character.character.colorRole == CharacterColorRole.NARRATOR.name
                     }
                     ?: CharacterVoiceCaster.select(
                         character = character.toDomain(),
-                        voices = voices,
+                        voices = castingVoices,
                         preferredNarrator = narratorVoice,
                         alreadyUsedVoiceIds = usedVoiceIds,
                     )
@@ -1129,7 +1124,7 @@ internal class PreparationStageRunner(
                     CharacterVoiceAssignment(
                         characterId = character.character.id,
                         voiceId = voice.id,
-                        modelVersion = dependencies.modelVersion,
+                        modelVersion = voice.modelVersion ?: dependencies.modelVersion,
                         speed = existing?.speed ?: settings.speakingSpeed
                             .takeIf { it.isFinite() && it in 0.5f..2f }
                             ?: dependencies.speakingSpeed,
@@ -1237,7 +1232,7 @@ internal class PreparationStageRunner(
         requireNarrationProfileRevision(bookId, expectedProfileRevision)
         val passage = task.passage
         val request = task.request
-        val segment = LocalAudioGenerationCoordinator.runBackground {
+        val segment = LocalAudioGenerationCoordinator.runBackground(request) {
             requireNarrationProfileRevision(bookId, expectedProfileRevision)
             durablePassageAudio(task) ?: run {
                 requireNarrationProfileRevision(bookId, expectedProfileRevision)
@@ -1276,6 +1271,7 @@ internal class PreparationStageRunner(
                         AudioSegmentState.FAILED.name,
                         null,
                     )
+                    if (request.voice.requiresNetwork) throw com.whisperbook.app.engine.speech.CloudNarrationPausedException(failure)
                     throw failure
                 }
             }
@@ -1397,6 +1393,11 @@ internal object PreparationErrorMapper {
             retryable = specific.retryable,
         )
         return when (failure) {
+            is com.whisperbook.app.engine.speech.CloudNarrationPausedException,
+            is com.whisperbook.app.engine.speech.CloudSpeechException,
+            is com.whisperbook.app.engine.speech.SpeechNetworkException -> MappedPreparationError(
+                "cloud-narration-paused", failure.message.safeMessage(), false,
+            )
             is PdfImportException -> MappedPreparationError(
                 "pdf-processing-error",
                 failure.message.safeMessage("This PDF could not be processed offline"),

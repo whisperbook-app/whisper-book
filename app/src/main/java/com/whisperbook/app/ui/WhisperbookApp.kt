@@ -95,12 +95,14 @@ fun WhisperbookApp(
             navController.navigateToBottomDestination(WhisperbookDestination.Library.route)
         }
     }
-    WhisperbookApp(
-        appState = appState,
-        modifier = modifier,
-        navController = navController,
-        startDestination = startDestination,
-    )
+    CompositionLocalProvider(com.whisperbook.app.ui.screens.LocalSpeechLibrary provides viewModel.speechLibrary) {
+        WhisperbookApp(
+            appState = appState,
+            modifier = modifier,
+            navController = navController,
+            startDestination = startDestination,
+        )
+    }
 }
 
 @Composable

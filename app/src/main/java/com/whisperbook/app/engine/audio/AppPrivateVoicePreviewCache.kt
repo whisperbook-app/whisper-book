@@ -126,7 +126,8 @@ internal class AppPrivateVoicePreviewCache(
     private fun entryFile(voice: VoiceDescriptor, speed: Float): File {
         require(voice.id.isNotBlank()) { "Voice preview voice id must not be blank" }
         require(speed.isFinite() && speed > 0f) { "Voice preview speed must be positive" }
-        val key = "$namespace|${voice.id}|${voice.speakerIndex}|${speed.toBits()}"
+        val key = "$namespace|${voice.id}|${voice.speakerIndex}|${speed.toBits()}" +
+            (voice.modelVersion?.let { "|$it" } ?: "")
         return File(root, "${sha256(key)}.wvp")
     }
 

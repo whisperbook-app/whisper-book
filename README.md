@@ -3,17 +3,17 @@
 </p>
 
 <p align="center">
-  <strong>Android 8.0+</strong> · <strong>arm64</strong> · <strong>offline runtime</strong> · <strong>no account</strong> · <strong>no cloud upload</strong>
+  <strong>Android 8.0+</strong> · <strong>arm64</strong> · <strong>offline runtime</strong> · <strong>no account</strong> · <strong>optional cloud voices</strong>
 </p>
 
-Whisperbook is an offline-first Android reader that converts a local EPUB or PDF into a chapter-based audiobook. It extracts text, identifies dialogue, assigns stable character voices, synthesizes speech, and keeps the visible passage synchronized with playback—without sending the book off the device.
+Whisperbook is an offline-first Android reader that converts a local EPUB or PDF into a chapter-based audiobook. It extracts text, identifies dialogue, assigns stable character voices, synthesizes speech, and keeps the visible passage synchronized with playbackusing included offline voices. Additional downloadable voices and optional OpenAI/Gemini narration are available through **Settings → Voice library**; cloud narration requires your own key and explicit voice selection.
 
 > [!IMPORTANT]
-> The app runtime deliberately has no `INTERNET` or `ACCESS_NETWORK_STATE` permission. A first development build still needs network access to resolve Gradle dependencies.
+> Supertonic 3 works without a connection, download or API key. Networking is used only for requested model downloads or selected cloud voices. This implementation has a [GPL redistribution limitation](docs/licenses/DOWNLOADABLE_MODELS.md) that must be resolved before publishing a new release.
 
 ## Download
 
-Download the installable APK and its SHA-256 checksum from the [latest GitHub release](https://github.com/chakib-belgaid/whisper-book/releases/latest). The current source version is `v0.5` (Android version code `5`). Published APKs are debug-signed and install as `com.whisperbook.app.debug`; they are intended for direct testing rather than Play Store distribution.
+Download the installable APK and its SHA-256 checksum from the [latest GitHub release](https://github.com/chakib-belgaid/whisper-book/releases/latest). The current source version is `v0.7.0` (Android version code `8`). Published APKs are debug-signed and install as `com.whisperbook.app.debug`; they are intended for direct testing rather than Play Store distribution.
 
 ## See it working
 
@@ -58,13 +58,15 @@ These are API 36 emulator captures of the production Compose surfaces using dete
 | Publication extraction | CPU-based EPUB/PDF structure parsing plus bundled ML Kit OCR, whose device runtime manages neural acceleration for image-only pages |
 | Character voices | Explainable dialogue heuristics, first-person narrator detection, confidence-bearing age/gender cues, profile-aware casting across eight embedded Supertonic 3 voices, and per-book or per-chapter overrides |
 | Editable attribution | Every read-along passage exposes its detected speaker; corrections can affect one phrase or matching phrases without changing the original publication |
-| Book language | English is ready by default; French and Arabic can be activated per book from Voice Cast while synthesis remains private and on-device |
+| Book language | English, French and Arabic with included offline voices; added engines advertise their supported languages |
 | Durable preparation | A staged WorkManager pipeline with persisted progress, restart recovery, chapter-scoped character discovery, opening-audio priority, and sequential prefetch |
 | Local audio | ONNX Runtime inference with NNAPI accelerator routing and automatic CPU retry, 44.1 kHz WAV output, atomic writes, cache validation, retention, and bounded cleanup |
 | Playback | Media3 foreground service, chapter queueing, automatic continuation, 15-second seek, speed control, sleep timer, and audio-focus handling |
 | Read-along | Active-passage tracking, speaker labels and portraits, live progress, optional auto-scroll, and playback checkpoints |
-| MP3 export | A cancellable, progress-reporting offline export that completes missing narration, reuses finalized audio, and writes one book-level MP3 through Android's document picker |
-| Privacy | No runtime networking permission, no accounts, no analytics, no cloud fallback, and Android backup/transfer disabled |
+| MP3 export | Cancellable local encoding that reuses finalized audio and completes missing narration using the book's selected voices; chosen cloud voices can incur provider charges |
+| Voice library | Validated, resumable Kitten model-pack downloads, Add from link, explicit installed Android engine discovery and per-book voice selection |
+| Optional cloud | User-key OpenAI/Gemini narration, visible text-sharing/cost consent, encrypted keys, bounded cancellable requests and offline cached audio |
+| Privacy | Included offline default, no account requirement, no analytics or silent cloud fallback; Android backup/transfer disabled |
 
 ## How a book becomes audio
 
@@ -119,7 +121,7 @@ whisper-book/
 - Android SDK 36 and build-tools 36
 - An arm64 Android device or emulator running Android 8.0 / API 26 or newer
 
-The TTS runtime is pinned as a Gradle dependency and the multilingual model is committed under `app/src/main/assets/tts/`; both are packaged into the APK, so no first-launch model download is required. English is enabled by default. French and Arabic can be activated from each book's **Voice Cast** screen and reuse the same local multilingual model without adding a network permission.
+The TTS runtime is pinned as a Gradle dependency and the multilingual model is committed under `app/src/main/assets/tts/`; both are packaged into the APK, so no first-launch model download is required. English is enabled by default. French and Arabic can be activated from each book's **Voice Cast** screen and reuse the same local multilingual model without downloading anything. Optional model downloads and cloud narration are described in the [narration architecture](docs/architecture/NARRATION_PLUGINS.md).
 
 ```bash
 ./gradlew :app:assembleDebug
@@ -188,6 +190,9 @@ Without these variables, Gradle intentionally creates an unsigned release artifa
 - [Design system](DESIGN.md) — Woodland Paper Theatre principles and UI tokens
 - [Implementation map](design-system/IMPLEMENTATION_MAP.md) — screen-by-screen source and asset mapping
 - [Privacy](PRIVACY.md) — on-device data handling and permission policy
+- [Narration engine architecture](docs/architecture/NARRATION_PLUGINS.md) — plugin boundary, model packs, optional providers and cache compatibility
+- [Narration validation](docs/NARRATION_VALIDATION.md) — tests and device evidence
+- [Additional-model licenses](docs/licenses/DOWNLOADABLE_MODELS.md) — exact artefacts, research candidates and redistribution limitation
 - [TTS artifacts](docs/licenses/TTS_ARTIFACTS.md) — bundled runtime/model provenance and checksums
 - [FFmpegKit audio runtime](docs/licenses/FFMPEGKIT.md) — offline MP3 export runtime and license
 - [Third-party notices](THIRD_PARTY_NOTICES.md) — commercial-use boundaries and release obligations

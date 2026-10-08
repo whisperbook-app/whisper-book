@@ -12,6 +12,18 @@ People who want to listen to story-driven PDF and EPUB books on an Android phone
 
 Whisperbook turns PDF and EPUB files into chapter-based offline audiobooks. It extracts chapters, divides prose into passages, attributes quoted dialogue to recurring characters with deterministic heuristics, and uses explicit textual age/gender cues plus first-person narration evidence to improve the initial local voice cast. It synthesizes audio on the phone and keeps playback synchronized with a color-and-label read-along view. Success means that the complete import-to-listen flow works in airplane mode, survives process death, and remains understandable and editable when automatic attribution is uncertain.
 
+## Optional voice library
+
+Supertonic 3 remains bundled and fully offline. Users may download reviewed compatible model packs,
+add a compatible pack from an HTTPS description, or choose a verified installed Android speech
+engine. Packs are data, never arbitrary executable plugins. New runtime families require an adapter.
+
+OpenAI and Gemini are optional, with user-supplied keys encrypted on the device. The UI explicitly
+identifies cloud voices, text sharing, and potential provider charges before selection and testing.
+There is no automatic cloud fallback, shared developer key or first-use account requirement.
+Cached audiobook audio remains playable after a model is removed or a cloud provider is disabled.
+Updates use new identities and do not migrate a book's cast or discard its saved audio silently.
+
 ## Brand Personality
 
 Calm, tactile, enchanted. Whisperbook should feel like opening a carefully crafted adult fairytale book in a quiet room: warm and imaginative without becoming childish, theatrical without becoming busy, and reassuring about privacy without sounding technical or defensive.

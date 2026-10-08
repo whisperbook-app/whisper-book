@@ -246,6 +246,7 @@ interface SettingsRepository {
 }
 
 interface PlaybackGateway {
+    val narrationError: Flow<Pair<String, String>?> get() = flowOf(null)
     val cursor: Flow<PlaybackCursor?>
     val preparationProgress: Flow<PlaybackPreparationProgress?> get() = flowOf(null)
     suspend fun playBook(bookId: String, chapterId: String? = null)

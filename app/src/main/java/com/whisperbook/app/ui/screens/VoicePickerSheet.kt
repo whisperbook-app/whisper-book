@@ -23,7 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +49,22 @@ internal fun VoicePickerSheet(
     onDismiss: () -> Unit,
     onPreviewVoice: (VoiceOptionUi) -> Unit,
     onVoiceSelected: (VoiceOptionUi) -> Unit,
+    languageCode: String = "en",
 ) {
     val colors = WhisperbookTheme.colors
+    var cloudChoice by remember { mutableStateOf<Pair<VoiceOptionUi, Boolean>?>(null) }
+    var showingLibrary by remember { mutableStateOf(false) }
+    val library = LocalSpeechLibrary.current
+    if (showingLibrary && library != null) VoiceLibrarySheet(library) { showingLibrary = false }
+    cloudChoice?.let { (voice, preview) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { cloudChoice = null },
+            title = { Text(if (preview) "Test ${voice.displayName}?" else "Use ${voice.displayName}?") },
+            text = { Text("${voice.sourceLabel}. " + if (preview) "A short test sample may be sent to this provider and charged to your API account. Cached samples play offline." else "Missing narration for this selection will send book passages to this provider and may incur usage charges. Generated audio stays cached on this device.") },
+            confirmButton = { TextButton(onClick = { cloudChoice = null; if (preview) onPreviewVoice(voice) else onVoiceSelected(voice) }) { Text(if (preview) "Test voice" else "Use cloud voice") } },
+            dismissButton = { TextButton(onClick = { cloudChoice = null }) { Text("Cancel") } },
+        )
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.paper,
@@ -80,18 +94,19 @@ internal fun VoicePickerSheet(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
                 Text(
-                    text = "Test as many voices as you like, then choose one.",
+                    text = "Choose a voice for this language. Cloud samples can incur provider charges.",
                     color = colors.inkMuted,
                     style = WhisperbookTheme.typography.label,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
+                if (library != null) TextButton(onClick = { showingLibrary = true }) { Text("Open voice library") }
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp),
                     contentPadding = PaddingValues(bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    items(voices, key = VoiceOptionUi::id) { voice ->
+                    items(voices.filter { it.available && languageCode in it.languages }, key = VoiceOptionUi::id) { voice ->
                         val selected = voice.id == selectedVoiceId
                         Row(
                             modifier = Modifier
@@ -100,7 +115,7 @@ internal fun VoicePickerSheet(
                                 .paperSelectable(
                                     selected = selected,
                                     role = Role.RadioButton,
-                                    onClick = { onVoiceSelected(voice) },
+                                    onClick = { if (voice.requiresNetwork) cloudChoice = voice to false else onVoiceSelected(voice) },
                                     fold = PaperFold.Card,
                                 )
                                 .background(
@@ -110,7 +125,7 @@ internal fun VoicePickerSheet(
                                 .semantics {
                                     contentDescription = buildString {
                                         append(voice.displayName)
-                                        append(" voice, embedded and offline")
+                                        append(" voice, ${voice.sourceLabel}")
                                         if (selected) append(", currently selected")
                                     }
                                 }
@@ -134,13 +149,13 @@ internal fun VoicePickerSheet(
                                     style = WhisperbookTheme.typography.body,
                                 )
                                 Text(
-                                    text = "Embedded · Offline",
+                                    text = voice.sourceLabel,
                                     color = colors.inkMuted,
                                     style = WhisperbookTheme.typography.label,
                                 )
                             }
                             TextButton(
-                                onClick = { onPreviewVoice(voice) },
+                                onClick = { if (voice.requiresNetwork) cloudChoice = voice to true else onPreviewVoice(voice) },
                                 modifier = Modifier
                                     .testTag("voice-preview-${voice.id}")
                                     .semantics {

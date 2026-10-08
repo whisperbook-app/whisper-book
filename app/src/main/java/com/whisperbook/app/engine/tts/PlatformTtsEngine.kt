@@ -21,8 +21,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 
-/** Offline-only fallback for devices on which the bundled native model cannot be loaded. */
-class PlatformTtsEngine(context: Context) : LocalTtsEngine {
+/** Explicit adapter for a separately installed Android engine; network voices are excluded. */
+class PlatformTtsEngine(context: Context, private val enginePackage: String? = null, private val engineVersion: String = "system") : LocalTtsEngine {
+    private val platformTtsContext = context.applicationContext
     private val outputDirectory = File(context.noBackupFilesDir, "whisperbook/tts/platform")
     private val initialization = CompletableDeferred<Result<Unit>>()
     private val synthesisMutex = Mutex()
@@ -30,12 +31,12 @@ class PlatformTtsEngine(context: Context) : LocalTtsEngine {
     private val listenerInstalled = AtomicBoolean(false)
     private val closed = AtomicBoolean(false)
 
-    private val platformTts = TextToSpeech(context.applicationContext) { status ->
+    private val platformTts = TextToSpeech(context.applicationContext, { status ->
         initialization.complete(
             if (status == TextToSpeech.SUCCESS) Result.success(Unit)
             else Result.failure(TtsEngineException("Android's local speech service failed to initialize ($status)")),
         )
-    }
+    }, enginePackage)
 
     private val progressListener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String) = Unit
@@ -77,7 +78,6 @@ class PlatformTtsEngine(context: Context) : LocalTtsEngine {
             val tts = requireReady()
             val voices = localVoices()
             val voice = voices.firstOrNull { it.descriptorId() == request.voice.id }
-                ?: voices.getOrNull(request.voice.speakerIndex)
                 ?: throw TtsEngineException(
                     "The requested local Android voice '${request.voice.displayName}' is unavailable",
                 )
@@ -99,6 +99,7 @@ class PlatformTtsEngine(context: Context) : LocalTtsEngine {
                 if (tts.setSpeechRate(request.speed) == TextToSpeech.ERROR) {
                     throw TtsEngineException("Android rejected the requested speaking speed")
                 }
+                requireSelectedEngine()
                 val status = tts.synthesizeToFile(request.text.trim(), Bundle(), output, utteranceId)
                 if (status == TextToSpeech.ERROR) {
                     throw TtsEngineException("Android could not start offline speech synthesis")
@@ -109,6 +110,7 @@ class PlatformTtsEngine(context: Context) : LocalTtsEngine {
                     tts.stop()
                     throw failure
                 }
+                requireSelectedEngine()
                 readPcm16Wav(output)
             } finally {
                 pending.remove(utteranceId)
@@ -131,6 +133,7 @@ class PlatformTtsEngine(context: Context) : LocalTtsEngine {
         if (closed.get()) throw TtsEngineException("Android's local speech engine has been closed")
         withTimeout(INITIALIZATION_TIMEOUT_MS) { initialization.await() }.getOrThrow()
         if (closed.get()) throw TtsEngineException("Android's local speech engine has been closed")
+        requireSelectedEngine()
         if (listenerInstalled.compareAndSet(false, true)) {
             if (platformTts.setOnUtteranceProgressListener(progressListener) == TextToSpeech.ERROR) {
                 listenerInstalled.set(false)
@@ -138,6 +141,27 @@ class PlatformTtsEngine(context: Context) : LocalTtsEngine {
             }
         }
         return platformTts
+    }
+
+    private fun requireSelectedEngine() {
+        if (enginePackage == null) return
+        // The SDK constructor can silently bind the default engine. AOSP has no public
+        // identity getter; use the read-only getter only if this OS permits it. No hidden-API
+        // exemptions or reflection access bypasses: inability to prove identity is unavailable.
+        val actual = runCatching {
+            TextToSpeech::class.java.getMethod("getCurrentEngine").invoke(platformTts) as? String
+        }.getOrNull()
+        if (!isSelectedAndroidEngine(enginePackage, actual)) {
+            platformTts.stop()
+            throw TtsEngineException("Android could not verify the selected speech engine. Use a downloaded or bundled voice instead.")
+        }
+        val intent = android.content.Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE).setPackage(enginePackage)
+        @Suppress("DEPRECATION")
+        val services = platformTtsContext.packageManager.queryIntentServices(intent, 0)
+        if (services.none { it.serviceInfo.packageName == enginePackage && it.serviceInfo.enabled && it.serviceInfo.applicationInfo.enabled }) {
+            platformTts.stop()
+            throw TtsEngineException("The selected Android speech engine is disabled or removed.")
+        }
     }
 
     private fun localVoices(): List<Voice> = platformTts.voices.orEmpty()
@@ -168,14 +192,20 @@ class PlatformTtsEngine(context: Context) : LocalTtsEngine {
         )
     }
 
-    private fun Voice.descriptorId(): String = "platform:$name"
+    private fun Voice.descriptorId(): String = "android:${enginePackage ?: "default"}:$engineVersion:" +
+        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(name.toByteArray())
 
     private fun Voice.toDescriptor(index: Int): VoiceDescriptor = VoiceDescriptor(
         id = descriptorId(),
         displayName = name.substringAfterLast('.').replace('_', ' ').ifBlank { "Local voice ${index + 1}" },
         speakerIndex = index,
         localeTag = locale.toLanguageTag(),
-        embedded = true,
+        embedded = false,
+        engineId = "android:${enginePackage ?: "default"}",
+        modelId = enginePackage ?: "default",
+        modelVersion = "android:${enginePackage ?: "default"}/$engineVersion/pcm44100-v1",
+        languages = setOf(locale.language),
+        sourceLabel = "Android voice · Offline service",
     )
 
     private companion object {
@@ -184,8 +214,9 @@ class PlatformTtsEngine(context: Context) : LocalTtsEngine {
     }
 }
 
-internal fun readPcm16Wav(file: File): SynthesisResult {
-    val bytes = file.readBytes()
+internal fun readPcm16Wav(file: File): SynthesisResult = readPcm16Wav(file.readBytes())
+
+internal fun readPcm16Wav(bytes: ByteArray): SynthesisResult {
     if (bytes.size < 44 || bytes.asAscii(0, 4) != "RIFF" || bytes.asAscii(8, 4) != "WAVE") {
         throw TtsEngineException("Android produced an invalid WAV file")
     }
@@ -247,3 +278,5 @@ private suspend inline fun <T> platformResult(crossinline block: suspend () -> T
 } catch (failure: Throwable) {
     Result.failure(failure)
 }
+
+internal fun isSelectedAndroidEngine(requested: String, actual: String?): Boolean = actual != null && actual == requested

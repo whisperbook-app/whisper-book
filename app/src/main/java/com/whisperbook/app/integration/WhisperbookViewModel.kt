@@ -191,12 +191,16 @@ class WhisperbookViewModel(
                 .maxByOrNull(RevertibleVoiceChange::expiresAtEpochMs)
         }
         .distinctUntilChanged()
-    private val storageBytes: Flow<Long> = combine(books, storageRefreshVersion) { allBooks, revision ->
+    private val modelStorageChanges = services.speechLibrary?.state?.map { state ->
+        state.models.map { "${it.key}:${it.installed}:${it.resumable}" } + "busy:${state.busyKey}"
+    }?.distinctUntilChanged() ?: flowOf(emptyList())
+    private val storageBytes: Flow<Long> = combine(books, storageRefreshVersion, modelStorageChanges) { allBooks, revision, models ->
         StorageRefreshRequest(
             books = allBooks.map { book ->
                 BookStorageState(book.id, book.privateSourcePath, book.preparation.stage)
             },
             revision = revision,
+            models = models,
         )
     }
         .distinctUntilChanged()
@@ -218,8 +222,9 @@ class WhisperbookViewModel(
     private val operationState = combine(
         storeState,
         services.playbackGateway.preparationProgress,
-    ) { fluxState, audioProgress ->
-        PendingOperationState(fluxState.operation, fluxState.loadingChapterId, audioProgress)
+        services.playbackGateway.narrationError,
+    ) { fluxState, audioProgress, narrationError ->
+        PendingOperationState(fluxState.operation, fluxState.loadingChapterId, audioProgress, narrationError)
     }
     private val voiceState = combine(voiceAssignments, revertibleVoiceChange) { assignments, change ->
         VoiceState(assignments, change)
@@ -234,12 +239,15 @@ class WhisperbookViewModel(
         SessionState(prep, settings, playback, voice.assignments, voice.revertibleChange, pendingOperation)
     }
 
+    val speechLibrary get() = services.speechLibrary
+
     val uiState: StateFlow<WhisperbookUiSnapshot> = combine(
         libraryState,
         sessionState,
         storageBytes,
         storeState,
-    ) { library, session, bytes, fluxState ->
+        services.availableVoicesFlow,
+    ) { library, session, bytes, fluxState, availableVoices ->
         val selectedBookId = library.selectedBook?.id
         val selectedPlayback = session.playback?.takeIf { it.bookId == selectedBookId }
         val selectedAudioProgress = session.pendingOperation.audioProgress
@@ -256,7 +264,7 @@ class WhisperbookViewModel(
             selectedChapter = library.selectedChapter,
             characters = library.characters,
             voiceAssignments = session.voiceAssignments,
-            voices = services.availableVoices,
+            voices = availableVoices,
             preparation = session.preparation,
             settings = session.settings,
             // The Media3 service has one active queue, while every book has its own persisted
@@ -271,6 +279,7 @@ class WhisperbookViewModel(
             backgroundProgressFraction = selectedAudioProgress?.progressFraction
                 ?: foregroundOperation.progressFraction,
             errorMessage = foregroundOperation.errorMessage
+                ?: session.pendingOperation.narrationError?.takeIf { it.first == selectedBookId }?.second
                 ?: selectedBookId
                     ?.let(fluxState.preparationSchedulingErrors::get)
                     .takeUnless { foregroundOperation.isBusy },
@@ -522,6 +531,7 @@ class WhisperbookViewModel(
             ?: error("Choose a supported narration language")
         val voice = services.availableVoices.firstOrNull { it.id == narratorVoiceId }
             ?: error("Choose an available narrator")
+        check(voice.available && language.code in voice.languages) { "Choose a voice available for this language." }
         if (language.code !in uiState.value.settings.installedLanguagePackCodes) {
             services.settingsRepository.update { current ->
                 current.copy(installedLanguagePackCodes = current.installedLanguagePackCodes + language.code)
@@ -529,7 +539,7 @@ class WhisperbookViewModel(
         }
         services.libraryRepository.confirmNarrationSetup(book.id, language.code, voice.id)
         ensurePreparationScheduled(book.id, force = true, knownConfirmed = true)
-        "Generating ${language.displayName} narration with ${voice.displayName} on this device."
+        "Generating ${language.displayName} narration with ${voice.displayName}. ${voice.sourceLabel}."
     }
 
     fun retryPreparation() {
@@ -779,7 +789,7 @@ class WhisperbookViewModel(
             val assignedVoiceId = snapshot.voiceAssignments[characterId]?.voiceId
             val fallbackIndex = snapshot.characters.indexOf(character).coerceAtLeast(0)
             val voice = voices.firstOrNull { it.id == assignedVoiceId }
-                ?: voices.getOrNull(fallbackIndex % voices.size.coerceAtLeast(1))
+                ?: voices.filter { it.engineId == "supertonic" }.getOrNull(fallbackIndex % 8)
                 ?: error("No embedded voices are available")
             if (snapshot.playback?.isPlaying == true) services.playbackGateway.pause()
             services.voicePreviewPlayer.play(
@@ -957,6 +967,7 @@ class WhisperbookViewModel(
             val snapshot = uiState.value
             val voice = services.availableVoices.firstOrNull { it.id == voiceId }
                 ?: error("That embedded voice is unavailable")
+            check(voice.available && snapshot.selectedBook?.narrationLanguageCode in voice.languages) { "Choose a voice available for this book’s language." }
             val previous = snapshot.voiceAssignments[characterId]
                 ?: error("The current voice assignment is unavailable")
             if (previous.voiceId == voice.id) return@launchOperation null
@@ -978,7 +989,7 @@ class WhisperbookViewModel(
                     assignment = CharacterVoiceAssignment(
                         characterId = characterId,
                         voiceId = voice.id,
-                        modelVersion = services.ttsModelVersion,
+                        modelVersion = voice.modelVersion ?: services.ttsModelVersion,
                         speed = speed,
                     ),
                     scope = regenerationScope,
@@ -1010,7 +1021,7 @@ class WhisperbookViewModel(
     }
 
     fun cycleVoice(characterId: String) {
-        val voices = services.availableVoices
+        val voices = services.availableVoices.filter { it.available && !it.requiresNetwork && uiState.value.selectedBook?.narrationLanguageCode in it.languages }
         if (voices.isEmpty()) return
         val currentId = uiState.value.voiceAssignments[characterId]?.voiceId
         val index = voices.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
@@ -1249,6 +1260,7 @@ private data class PendingOperationState(
     val operation: OperationState,
     val chapterId: String?,
     val audioProgress: PlaybackPreparationProgress?,
+    val narrationError: Pair<String, String>? = null,
 )
 
 private fun BookMp3ExportProgress.exportStatus(bookTitle: String): String = when (stage) {
@@ -1307,6 +1319,7 @@ private fun PlaybackPreparationProgress.statusMessage(
 private data class StorageRefreshRequest(
     val books: List<BookStorageState>,
     val revision: Long,
+    val models: List<String>,
 )
 
 private data class BookStorageState(

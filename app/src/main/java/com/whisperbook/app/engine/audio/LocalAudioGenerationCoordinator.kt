@@ -15,6 +15,15 @@ import kotlinx.coroutines.withContext
  */
 internal object LocalAudioGenerationCoordinator {
     private val gate = LocalAudioGenerationGate()
+    // Deduplicate the same cloud cache unit without serializing unrelated remote requests.
+    private val cloudCacheLocks = Array(127) { Mutex() }
+    suspend fun <T> run(request: com.whisperbook.app.domain.SynthesisRequest, block: suspend () -> T): T =
+        if (request.voice.requiresNetwork) cloudCacheLocks[Math.floorMod(request.cacheKey.hashCode(), cloudCacheLocks.size)].withLock { block() }
+        else gate.runOnDemand(block)
+    suspend fun <T> runBackground(request: com.whisperbook.app.domain.SynthesisRequest, block: suspend () -> T): T =
+        if (request.voice.requiresNetwork) cloudCacheLocks[Math.floorMod(request.cacheKey.hashCode(), cloudCacheLocks.size)].withLock { block() }
+        else gate.runBackground(block)
+
 
     /** On-demand playback is serialized and gets the first turn when background work is waiting. */
     suspend fun <T> run(block: suspend () -> T): T = gate.runOnDemand(block)

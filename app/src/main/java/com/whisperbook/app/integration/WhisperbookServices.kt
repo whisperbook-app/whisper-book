@@ -23,6 +23,8 @@ interface WhisperbookServices {
     val audioSegmentStore: AudioSegmentStore
     val bookMp3Exporter: BookMp3Exporter
     val voicePreviewPlayer: VoicePreviewPlayer
+    val speechLibrary: com.whisperbook.app.engine.speech.SpeechLibrary? get() = null
+    val availableVoicesFlow: Flow<List<VoiceDescriptor>> get() = kotlinx.coroutines.flow.flowOf(availableVoices)
     val availableVoices: List<VoiceDescriptor>
     val ttsModelVersion: String
 

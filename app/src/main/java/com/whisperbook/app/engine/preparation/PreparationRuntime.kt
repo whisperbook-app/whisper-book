@@ -80,11 +80,12 @@ object PreparationRuntime {
     private fun createProductionDependencies(context: Context): PreparationDependencies {
         val database = WhisperBookDatabase.create(context)
         val settingsRepository = DataStoreSettingsRepository(context.whisperBookSettingsDataStore)
+        val speechLibrary = com.whisperbook.app.engine.speech.SpeechLibrary(context)
         return PreparationDependencies(
             database = database,
             publicationExtractor = OfflinePublicationExtractor(context),
             speakerAttributor = HeuristicSpeakerAttributor(),
-            ttsEngineFactory = LocalTtsEngineFactory { SherpaKittenTtsEngine(context) },
+            ttsEngineFactory = LocalTtsEngineFactory { speechLibrary.registry },
             audioSegmentStore = AppPrivateAudioSegmentStore(context),
             characterMetadataCatalog = AppPrivateCharacterMetadataCatalog(context),
             settingsFlow = settingsRepository.settings,
