@@ -2,6 +2,10 @@ package com.whisperbook.app.domain
 
 import kotlin.math.abs
 
+enum class PauseKind { CLAUSE, SENTENCE }
+
+data class PauseBoundary(val position: Int, val kind: PauseKind)
+
 /**
  * Cuts narration text into phrase-sized pieces for speech synthesis.
  *
@@ -22,6 +26,26 @@ import kotlin.math.abs
  * sentence may still run up to the ceiling rather than being cut at a clause.
  */
 object NarrationPhraseSplitter {
+    /** Punctuation pauses strictly inside [text]; spaces, dashes and the final mark are excluded. */
+    fun pauseBoundaries(text: String): List<PauseBoundary> {
+        val contentEnd = text.trimEnd().length
+        return scanBoundaries(text)
+            .filter { it.fromPunctuation && it.position < contentEnd }
+            .map { PauseBoundary(it.position, if (it.strength == SENTENCE) PauseKind.SENTENCE else PauseKind.CLAUSE) }
+    }
+
+    /** Kind of the punctuation that ends [text], ignoring closing quotes and brackets. */
+    fun trailingPauseKind(text: String): PauseKind? {
+        var index = text.trimEnd().length - 1
+        while (index >= 0 && (text[index] in CLOSERS || text[index] in INLINE_SPACES)) index -= 1
+        val last = text.getOrNull(index) ?: return null
+        return when (last) {
+            in TERMINATORS -> PauseKind.SENTENCE
+            in CLAUSE_PUNCTUATION -> PauseKind.CLAUSE
+            else -> null
+        }
+    }
+
     fun split(text: String, maxChars: Int, targetChars: Int = maxChars): List<String> {
         require(maxChars >= MIN_MAX_CHARS) { "maxChars must be at least $MIN_MAX_CHARS" }
         require(targetChars in MIN_MAX_CHARS..maxChars) {
@@ -91,7 +115,7 @@ object NarrationPhraseSplitter {
                     if (followedBySpace && !isAbbreviationDot(source, index, end)) {
                         val isSentence = source.substring(index, end).any { it in TERMINATORS } &&
                             nextWordStart(source, end)?.isLowerCase() != true
-                        result += Boundary(end, if (isSentence) SENTENCE else CLAUSE)
+                        result += Boundary(end, if (isSentence) SENTENCE else CLAUSE, fromPunctuation = true)
                     }
                     index = end
                     continue
@@ -182,7 +206,7 @@ object NarrationPhraseSplitter {
             limit
         }
 
-    private data class Boundary(val position: Int, val strength: Int)
+    private data class Boundary(val position: Int, val strength: Int, val fromPunctuation: Boolean = false)
 
     private const val SENTENCE = 3
     private const val CLAUSE = 2
@@ -195,8 +219,8 @@ object NarrationPhraseSplitter {
 
     private const val MIN_MAX_CHARS = 32
 
-    private val TERMINATORS = setOf('.', '!', '?', '…')
-    private val CLAUSE_PUNCTUATION = setOf(',', ';', ':')
+    private val TERMINATORS = setOf('.', '!', '?', '…', '؟')
+    private val CLAUSE_PUNCTUATION = setOf(',', ';', ':', '،', '؛')
     private val CLOSERS = setOf('"', '\'', '’', '”', '»', '›', ')', ']')
     private val SPACED_CLOSERS = setOf('»', '›')
     private val OPENERS =setOf('«', '“', '‘', '(', '[', '‹')

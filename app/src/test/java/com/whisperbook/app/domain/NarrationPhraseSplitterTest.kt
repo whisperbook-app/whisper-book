@@ -143,4 +143,42 @@ class NarrationPhraseSplitterTest {
         assertEquals((1..chunks.size).map { "passage-3::chunk:$it" }, chunks.map { it.id })
         assertEquals(text, chunks.joinToString(" ") { it.text })
     }
+
+    @Test
+    fun `arabic comma semicolon and question mark are boundaries`() {
+        val source = "قال الرجل، ثم صمت؛ هل تأتي؟ نعم سآتي."
+        val kinds = NarrationPhraseSplitter.pauseBoundaries(source).map { source.substring(0, it.position).last() to it.kind }
+        assertEquals(
+            listOf('،' to PauseKind.CLAUSE, '؛' to PauseKind.CLAUSE, '؟' to PauseKind.SENTENCE),
+            kinds,
+        )
+    }
+
+    @Test
+    fun `pause boundaries ignore abbreviations spaces and dashes`() {
+        val source = "Mr. Smith arrived — slowly, then he left. Dr. Jones stayed"
+        val boundaries = NarrationPhraseSplitter.pauseBoundaries(source)
+        assertEquals(
+            listOf(PauseKind.CLAUSE, PauseKind.SENTENCE),
+            boundaries.map { it.kind },
+        )
+        assertEquals("Mr. Smith arrived — slowly,", source.substring(0, boundaries[0].position))
+    }
+
+    @Test
+    fun `french exclamation inside guillemets followed by lowercase is a clause`() {
+        val source = "« Viens ! » dit-il. Elle hésita."
+        val boundaries = NarrationPhraseSplitter.pauseBoundaries(source)
+        assertEquals(listOf(PauseKind.CLAUSE, PauseKind.SENTENCE), boundaries.map { it.kind })
+        assertEquals("« Viens ! »", source.substring(0, boundaries[0].position))
+    }
+
+    @Test
+    fun `the final punctuation is not an inner boundary but sets the trailing kind`() {
+        assertEquals(emptyList<PauseBoundary>(), NarrationPhraseSplitter.pauseBoundaries("Hello there."))
+        assertEquals(PauseKind.SENTENCE, NarrationPhraseSplitter.trailingPauseKind("Hello there.”"))
+        assertEquals(PauseKind.SENTENCE, NarrationPhraseSplitter.trailingPauseKind("هل تأتي؟"))
+        assertEquals(PauseKind.CLAUSE, NarrationPhraseSplitter.trailingPauseKind("and then,"))
+        assertEquals(null, NarrationPhraseSplitter.trailingPauseKind("and then"))
+    }
 }
