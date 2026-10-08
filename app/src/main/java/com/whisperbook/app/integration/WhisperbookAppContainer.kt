@@ -33,6 +33,7 @@ import com.whisperbook.app.engine.preparation.PreparationDependencies
 import com.whisperbook.app.engine.preparation.PreparationRuntime
 import com.whisperbook.app.engine.preparation.ProductionPreparationCoordinator
 import com.whisperbook.app.engine.tts.CharacterVoiceCaster
+import com.whisperbook.app.engine.tts.PhrasePauseTtsEngine
 import com.whisperbook.app.engine.tts.ProcessScopedLocalTtsEngine
 import com.whisperbook.app.engine.tts.SherpaKittenTtsEngine
 import com.whisperbook.app.playback.ControllerBackedPlaybackGateway
@@ -71,13 +72,15 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
     override val availableVoices = SherpaKittenTtsEngine.KITTEN_VOICES
     override val ttsModelVersion: String = SherpaKittenTtsEngine.MODEL_VERSION
     private val sharedTtsEngine = ProcessScopedLocalTtsEngine(SherpaKittenTtsEngine(appContext))
+    /** Every synthesis path sees the same pause behaviour; shutdown still targets the shared engine. */
+    private val narrationTtsEngine = PhrasePauseTtsEngine(sharedTtsEngine)
     private val voicePreviewCache = AppPrivateVoicePreviewCache(
         context = appContext,
         modelVersion = ttsModelVersion,
         expectedSampleRate = SherpaKittenTtsEngine.EXPECTED_SAMPLE_RATE,
     )
     override val voicePreviewPlayer = LocalVoicePreviewPlayer(
-        ttsEngine = sharedTtsEngine,
+        ttsEngine = narrationTtsEngine,
         previewCache = voicePreviewCache,
     )
 
@@ -85,7 +88,7 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
         database = database,
         publicationExtractor = OfflinePublicationExtractor(appContext),
         speakerAttributor = HeuristicSpeakerAttributor(),
-        ttsEngineFactory = LocalTtsEngineFactory { sharedTtsEngine },
+        ttsEngineFactory = LocalTtsEngineFactory { narrationTtsEngine },
         audioSegmentStore = audioSegmentStore,
         characterMetadataCatalog = characterMetadataCatalog,
         settingsFlow = settingsRepository.settings,
@@ -100,7 +103,7 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
     private val playbackQueueSource = LocalPlaybackQueueSource(
         database = database,
         audioStore = audioSegmentStore,
-        ttsEngineFactory = { sharedTtsEngine },
+        ttsEngineFactory = { narrationTtsEngine },
         settingsFlow = settingsRepository.settings,
         awaitNarrationProfiles = { narrationProfilesReady.await() },
     )
