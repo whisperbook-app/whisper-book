@@ -81,7 +81,7 @@ interface WhisperbookUiActions {
     fun setBookVoicePace(pace: Float) = dispatch(WhisperbookAction.SetBookVoicePace(pace))
     fun setBookPhrasing(chars: Int) = dispatch(WhisperbookAction.SetBookPhrasing(chars))
     fun setBookPauses(pauses: PauseProfile?) = dispatch(WhisperbookAction.SetBookPauses(pauses))
-    fun resetBookPauses() = dispatch(WhisperbookAction.ResetBookPauses)
+    fun resetBookPauses(languageCode: String) = dispatch(WhisperbookAction.ResetBookPauses(languageCode))
     fun reseedBookPausesForLanguage(previousCode: String, nextCode: String) =
         dispatch(WhisperbookAction.ReseedBookPausesForLanguage(previousCode, nextCode))
     fun setDefaultVoicePace(pace: Float) = dispatch(WhisperbookAction.SetDefaultVoicePace(pace))
@@ -398,6 +398,7 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
         private set
     var narrationSetupLanguageCode by mutableStateOf(NarrationLanguage.ENGLISH.code)
         private set
+    // JvmName avoids a JVM clash between the private setter and the forwarding function of the same name.
     @set:JvmName("assignBookVoicePace")
     var bookVoicePace by mutableFloatStateOf(VoicePace.DEFAULT)
         private set
@@ -1090,8 +1091,8 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
         productionActions?.setBookPauses(pauses)
     }
 
-    fun resetBookPauses() {
-        productionActions?.setBookPauses(bookPauseDefaults)
+    fun resetBookPauses(languageCode: String) {
+        productionActions?.resetBookPauses(languageCode)
     }
 
     fun setDefaultVoicePace(pace: Float) {

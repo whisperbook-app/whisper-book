@@ -49,7 +49,7 @@ sealed interface WhisperbookAction {
     data class SetBookVoicePace(val pace: Float) : WhisperbookAction
     data class SetBookPhrasing(val chars: Int) : WhisperbookAction
     data class SetBookPauses(val pauses: PauseProfile?) : WhisperbookAction
-    data object ResetBookPauses : WhisperbookAction
+    data class ResetBookPauses(val languageCode: String) : WhisperbookAction
     data class ReseedBookPausesForLanguage(val previousCode: String, val nextCode: String) : WhisperbookAction
     data class SetDefaultVoicePace(val pace: Float) : WhisperbookAction
     data class SetDefaultPhrasing(val chars: Int) : WhisperbookAction

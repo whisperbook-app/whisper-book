@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -427,7 +428,7 @@ class WhisperbookViewModel(
             is WhisperbookAction.SetBookVoicePace -> setBookVoicePace(action.pace)
             is WhisperbookAction.SetBookPhrasing -> setBookPhrasing(action.chars)
             is WhisperbookAction.SetBookPauses -> setBookPauses(action.pauses)
-            WhisperbookAction.ResetBookPauses -> resetBookPauses()
+            is WhisperbookAction.ResetBookPauses -> resetBookPauses(action.languageCode)
             is WhisperbookAction.ReseedBookPausesForLanguage ->
                 reseedBookPausesForLanguage(action.previousCode, action.nextCode)
             is WhisperbookAction.SetDefaultVoicePace -> setDefaultVoicePace(action.pace)
@@ -962,14 +963,20 @@ class WhisperbookViewModel(
 
     private fun updateSelectedBookVoiceSettings(
         transform: (Book) -> Triple<Float, Int, PauseProfile?>,
-    ) = launchOperation("Saving voice settings", "book_voice_settings") {
+    ) = launchOperation(diagnosticEvent = "book_voice_settings") {
         val bookId = currentStoreState.selectedBookId ?: error("Open a book first")
-        val book = books.value.firstOrNull { it.id == bookId } ?: error("Open a book first")
-        check(!book.storyReviewConfirmed) { "Voice settings are fixed once voices are generated" }
-        val (pace, phrasing, pauses) = transform(book)
-        services.libraryRepository.updateBookVoiceSettings(bookId, pace, phrasing, pauses)
+        // Serialized, and read from the repository (not the lagging books StateFlow), so
+        // back-to-back writes such as en -> fr -> ar each see the previous one's result.
+        voiceSettingsMutex.withLock {
+            val book = services.libraryRepository.observeBook(bookId).first() ?: error("Open a book first")
+            check(!book.storyReviewConfirmed) { "Voice settings are fixed once voices are generated" }
+            val (pace, phrasing, pauses) = transform(book)
+            services.libraryRepository.updateBookVoiceSettings(bookId, pace, phrasing, pauses)
+        }
         null
     }
+
+    private val voiceSettingsMutex = Mutex()
 
     fun setBookVoicePace(pace: Float) =
         updateSelectedBookVoiceSettings { Triple(VoicePace.snap(pace), it.phrasingChars, it.pauses) }
@@ -981,10 +988,9 @@ class WhisperbookViewModel(
     fun setBookPauses(pauses: PauseProfile?) =
         updateSelectedBookVoiceSettings { Triple(it.voicePace, it.phrasingChars, pauses?.normalized()) }
 
-    /** Restores the book's pauses to the settings default for its own narration language. */
-    fun resetBookPauses(languageCode: String? = null) = updateSelectedBookVoiceSettings { book ->
-        val code = languageCode ?: book.narrationLanguageCode
-        Triple(book.voicePace, book.phrasingChars, uiState.value.settings.pausesFor(code))
+    /** Restores the book's pauses to the settings default for [languageCode] (the setup language). */
+    fun resetBookPauses(languageCode: String) = updateSelectedBookVoiceSettings { book ->
+        Triple(book.voicePace, book.phrasingChars, uiState.value.settings.pausesFor(languageCode))
     }
 
     fun reseedBookPausesForLanguage(previousCode: String, nextCode: String) =

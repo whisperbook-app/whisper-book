@@ -16,6 +16,7 @@ import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.AudioSegment
 import com.whisperbook.app.domain.model.Book
 import com.whisperbook.app.domain.model.BookVoiceDefaults
+import com.whisperbook.app.integration.flux.WhisperbookAction
 import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.VoicePace
 import com.whisperbook.app.domain.model.BookFormat
@@ -974,7 +975,7 @@ class WhisperbookViewModelTest {
             assertEquals(240, saved.phrasingChars)
             assertEquals(PauseProfile(300, 600), saved.pauses)
 
-            viewModel.resetBookPauses("fr")
+            viewModel.dispatch(WhisperbookAction.ResetBookPauses("fr"))
             advanceUntilIdle()
             assertEquals(PauseProfile(250, 500), services.bookById("book-a").pauses)
             cancelAndIgnoreRemainingEvents()
@@ -1021,6 +1022,30 @@ class WhisperbookViewModelTest {
             viewModel.reseedBookPausesForLanguage("fr", "ar")
             advanceUntilIdle()
             assertEquals(PauseProfile(350, 700), services.bookById("book-a").pauses)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun backToBackLanguageReseedsEndOnTheLastLanguageDefaults() = runTest(dispatcher) {
+        val services = FakeServices().apply {
+            updateBook("book-a") {
+                it.copy(pauses = PauseProfile(200, 450), voicePace = 0.9f, phrasingChars = 240, storyReviewConfirmed = false)
+            }
+        }
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.selectBook("book-a")
+            advanceUntilIdle()
+            viewModel.reseedBookPausesForLanguage("en", "fr")
+            viewModel.reseedBookPausesForLanguage("fr", "ar")
+            advanceUntilIdle()
+            val saved = services.bookById("book-a")
+            assertEquals(PauseProfile(250, 550), saved.pauses)
+            assertEquals(0.9f, saved.voicePace)
+            assertEquals(240, saved.phrasingChars)
             cancelAndIgnoreRemainingEvents()
         }
     }
