@@ -623,7 +623,7 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
             )
             synchronizedPassageChapter = snapshot.selectedChapter
             synchronizedPassageCharacters = snapshot.characters
-            synchronizedPassageChunkChars = snapshot.settings.defaultPhrasingChars
+            synchronizedPassageChunkChars = snapshotPhrasingChars(snapshot)
             passagesSynchronized = true
         }
         if (shouldSynchronizeStory(snapshot)) {
@@ -636,7 +636,7 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
             storyCast.addAll(story.cast)
             synchronizedStoryChapters = snapshot.storyChapters
             synchronizedStoryCharacters = snapshot.characters
-            synchronizedStoryChunkChars = snapshot.settings.defaultPhrasingChars
+            synchronizedStoryChunkChars = snapshotPhrasingChars(snapshot)
         }
         snapshot.preparation?.let { preparation ->
             preparationStatus = preparation
@@ -751,29 +751,32 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
         }
     }
 
+    private fun snapshotPhrasingChars(snapshot: WhisperbookUiSnapshot): Int =
+        snapshot.selectedBook?.phrasingChars ?: NarrationTextChunker.TARGET_CHARS
+
     private fun shouldSynchronizePassages(snapshot: WhisperbookUiSnapshot): Boolean =
         !passagesSynchronized ||
             snapshot.selectedChapter !== synchronizedPassageChapter ||
             snapshot.characters !== synchronizedPassageCharacters ||
-            snapshot.settings.defaultPhrasingChars != synchronizedPassageChunkChars
+            snapshotPhrasingChars(snapshot) != synchronizedPassageChunkChars
 
     private fun shouldSynchronizeStory(snapshot: WhisperbookUiSnapshot): Boolean =
         snapshot.storyChapters !== synchronizedStoryChapters ||
             snapshot.characters !== synchronizedStoryCharacters ||
-            snapshot.settings.defaultPhrasingChars != synchronizedStoryChunkChars
+            snapshotPhrasingChars(snapshot) != synchronizedStoryChunkChars
 
     private fun projectStory(snapshot: WhisperbookUiSnapshot): StoryPreviewProjection =
         projectStoryPreview(
             chapters = snapshot.storyChapters,
             characters = snapshot.characters,
-            maxChars = snapshot.settings.defaultPhrasingChars,
+            maxChars = snapshotPhrasingChars(snapshot),
         )
 
     private fun projectPassages(snapshot: WhisperbookUiSnapshot): List<PassageUi> =
         projectPlaybackPassages(
             chapter = snapshot.selectedChapter,
             characters = snapshot.characters,
-            maxChars = snapshot.settings.defaultPhrasingChars,
+            maxChars = snapshotPhrasingChars(snapshot),
         )
 
     private fun projectReaderPassages(

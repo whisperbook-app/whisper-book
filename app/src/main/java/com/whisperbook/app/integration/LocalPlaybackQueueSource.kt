@@ -5,6 +5,7 @@ import com.whisperbook.app.data.local.db.StoryCharacterEntity
 import com.whisperbook.app.data.local.db.WhisperBookDatabase
 import com.whisperbook.app.data.local.db.toDomain
 import com.whisperbook.app.data.local.db.toEntity
+import com.whisperbook.app.data.local.db.toNarrationProfile
 import com.whisperbook.app.domain.LocalTtsEngine
 import com.whisperbook.app.domain.SynthesisRequest
 import com.whisperbook.app.domain.model.AudioSegment
@@ -137,7 +138,6 @@ class LocalPlaybackQueueSource(
             )
         }
         check(sourcePassages.isNotEmpty()) { "This chapter has no narratable passages" }
-        val settings = settingsFlow.first()
         val resolvedVoices = resolveVoices(
             bookId = bookId,
             chapterId = chapterHeader.id,
@@ -152,10 +152,9 @@ class LocalPlaybackQueueSource(
                 text = passage.text,
                 voice = resolvedVoice.voice,
                 speed = resolvedVoice.assignment.speed,
+                profile = book.toNarrationProfile(),
                 modelVersion = resolvedVoice.assignment.modelVersion,
                 sampleRate = expectedSampleRate,
-                languageCode = book.narrationLanguageCode,
-                maxChars = settings.defaultPhrasingChars,
             ).map { unit ->
                 ResolvedPassage(
                     queued = QueuedPassage(

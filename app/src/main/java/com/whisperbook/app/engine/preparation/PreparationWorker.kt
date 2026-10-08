@@ -26,11 +26,13 @@ import com.whisperbook.app.data.local.db.toAliasEntities
 import com.whisperbook.app.data.local.db.toChapterEntity
 import com.whisperbook.app.data.local.db.toDomain
 import com.whisperbook.app.data.local.db.toEntity
+import com.whisperbook.app.data.local.db.toNarrationProfile
 import com.whisperbook.app.domain.ExtractedChapter
 import com.whisperbook.app.domain.ImportedBook
 import com.whisperbook.app.domain.PassageTextChunker
 import com.whisperbook.app.domain.SynthesisRequest
 import com.whisperbook.app.domain.model.AudioSegmentState
+import com.whisperbook.app.domain.model.NarrationProfile
 import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.BookFormat
 import com.whisperbook.app.domain.model.BuiltInCharacters
@@ -840,8 +842,7 @@ internal class PreparationStageRunner(
                         bookId = bookId,
                         passage = openingPassage,
                         voices = voices,
-                        languageCode = languageCode,
-                        maxChars = settings.defaultPhrasingChars,
+                        profile = requireBook(bookId).toNarrationProfile().copy(languageCode = languageCode),
                     ).first()
                     val openingBatch = ChapterAudioBatch(
                         chapterId = chapterBatch.chapterId,
@@ -1132,6 +1133,7 @@ internal class PreparationStageRunner(
                 { it.character.id },
             ),
         )
+        val bookVoicePace = requireBook(bookId).toNarrationProfile().voicePace
         val usedVoiceIds = assignments.values.mapNotNullTo(linkedSetOf()) { assignment ->
             assignment.voiceId.takeIf { voiceId ->
                 voiceId in voiceIds && assignment.modelVersion == dependencies.modelVersion
@@ -1164,9 +1166,7 @@ internal class PreparationStageRunner(
                         characterId = character.character.id,
                         voiceId = voice.id,
                         modelVersion = dependencies.modelVersion,
-                        speed = existing?.speed ?: settings.defaultVoicePace
-                            .takeIf { it.isFinite() && it in 0.5f..2f }
-                            ?: dependencies.defaultVoicePace,
+                        speed = existing?.speed ?: bookVoicePace,
                     ).toEntity(),
                 )
             }
@@ -1177,8 +1177,7 @@ internal class PreparationStageRunner(
         bookId: String,
         passage: PassageEntity,
         voices: List<com.whisperbook.app.domain.model.VoiceDescriptor>,
-        languageCode: String,
-        maxChars: Int,
+        profile: NarrationProfile,
     ): List<PassageSynthesisTask> {
         val assignment = database.chapterVoiceAssignmentDao()
             .getForChapterAndCharacter(bookId, passage.chapterId, passage.speakerId)
@@ -1194,7 +1193,7 @@ internal class PreparationStageRunner(
                 "An assigned local voice is unavailable for this book's language",
                 false,
             )
-        if (!voice.supportsLanguage(languageCode)) {
+        if (!voice.supportsLanguage(profile.languageCode)) {
             throw PreparationPipelineException(
                 "assigned-voice-language-unsupported",
                 "An assigned local voice does not support this book's language",
@@ -1206,10 +1205,9 @@ internal class PreparationStageRunner(
             text = passage.text,
             voice = voice,
             speed = assignment.speed,
+            profile = profile,
             modelVersion = assignment.modelVersion,
             sampleRate = dependencies.expectedSampleRate,
-            languageCode = languageCode,
-            maxChars = maxChars,
         ).map { unit ->
             PassageSynthesisTask(
                 passage = passage,

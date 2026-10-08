@@ -896,7 +896,7 @@ class WhisperbookViewModelTest {
     }
 
     @Test
-    fun changingChunkSizePersistsItAndRegeneratesOnlyTheOpeningAudio() = runTest(dispatcher) {
+    fun changingDefaultPhrasingPersistsItWithoutTouchingPlaybackOrAudio() = runTest(dispatcher) {
         val services = FakeServices()
         val viewModel = WhisperbookViewModel(services)
         viewModel.uiState.test {
@@ -907,10 +907,7 @@ class WhisperbookViewModelTest {
             advanceUntilIdle()
 
             assertEquals(240, services.settings.value.defaultPhrasingChars)
-            assertEquals(
-                listOf("pause", "invalidate-queue:book-a:chapter-a", "regenerate:book-a:0"),
-                services.events.takeLast(3),
-            )
+            assertTrue(services.events.none { it == "pause" || it.startsWith("invalidate-queue") || it.startsWith("regenerate") })
             cancelAndIgnoreRemainingEvents()
         }
     }

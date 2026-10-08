@@ -958,17 +958,8 @@ class WhisperbookViewModel(
         "narration_chunk_update",
     ) {
         val normalized = NarrationTextChunker.normalizeMaxChars(maxChars)
-        val snapshot = uiState.value
         services.settingsRepository.update { it.copy(defaultPhrasingChars = normalized) }
-        snapshot.selectedBook?.let { book ->
-            services.playbackGateway.pause()
-            services.playbackGateway.invalidateQueuedChapters(
-                bookId = book.id,
-                chapterIds = snapshot.chapters.mapTo(linkedSetOf()) { it.id },
-            )
-            services.preparationCoordinator.regenerateAudio(book.id, 0)
-        }
-        "Natural paragraph phrasing updated. Only the opening section is prepared ahead."
+        "Default phrasing updated for new books."
     }
 
     fun downloadLanguagePack(languageCode: String): Job {
@@ -1028,7 +1019,7 @@ class WhisperbookViewModel(
                 -> currentChapter
             }
             val fromChapterOrdinal = requestChapter.ordinal
-            val speed = snapshot.settings.defaultVoicePace
+            val speed = book.voicePace
             services.applyVoiceRegeneration(
                 VoiceRegenerationRequest(
                     bookId = book.id,

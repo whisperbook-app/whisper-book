@@ -2,8 +2,11 @@ package com.whisperbook.app.engine.audio
 
 import com.whisperbook.app.domain.NarrationTextChunker
 import com.whisperbook.app.domain.SynthesisRequest
+import com.whisperbook.app.domain.model.NarrationProfile
+import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.VoiceDescriptor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,9 +49,9 @@ class NarrationSynthesisPlannerTest {
             text = "Bonjour le monde.",
             voice = voice,
             speed = 1f,
+            profile = profile("fr", NarrationTextChunker.TARGET_CHARS),
             modelVersion = MODEL_VERSION,
             sampleRate = SAMPLE_RATE,
-            languageCode = "fr",
         ).single()
 
         assertEquals("fr", french.request.languageCode)
@@ -64,9 +67,9 @@ class NarrationSynthesisPlannerTest {
             text = text,
             voice = voice,
             speed = 1f,
+            profile = profile("en", 80),
             modelVersion = MODEL_VERSION,
             sampleRate = SAMPLE_RATE,
-            maxChars = 80,
         )
 
         assertTrue(units.size > 1)
@@ -76,14 +79,33 @@ class NarrationSynthesisPlannerTest {
         assertEquals(text, units.joinToString(" ") { it.request.text })
     }
 
+    @Test
+    fun `plan uses the profile phrasing language and pauses`() {
+        val profile = NarrationProfile("fr", "v", voicePace = 1.1f, phrasingChars = 80, pauses = PauseProfile(250, 500))
+        val text = List(6) { "Une phrase assez longue pour forcer un découpage, numéro $it." }.joinToString(" ")
+
+        val units = NarrationSynthesisPlanner.plan(
+            passageId = "p", text = text, voice = voice, speed = 1.1f,
+            profile = profile, modelVersion = "m", sampleRate = 24_000,
+        )
+
+        assertTrue(units.size > 1)
+        assertTrue(units.all { it.request.pauses == PauseProfile(250, 500) && it.request.languageCode == "fr" && it.request.speed == 1.1f })
+        val automatic = NarrationSynthesisPlanner.plan("p", text, voice, 1.1f, profile.copy(pauses = null), "m", 24_000)
+        assertNotEquals(units.first().request.cacheKey, automatic.first().request.cacheKey)
+    }
+
     private fun plan(text: String) = NarrationSynthesisPlanner.plan(
         passageId = "passage-1",
         text = text,
         voice = voice,
         speed = 1f,
+        profile = profile("en", NarrationTextChunker.TARGET_CHARS),
         modelVersion = MODEL_VERSION,
         sampleRate = SAMPLE_RATE,
     )
+
+    private fun profile(language: String, chars: Int) = NarrationProfile(language, null, 1f, chars, null)
 
     private companion object {
         const val MODEL_VERSION = "test-model-v1"
