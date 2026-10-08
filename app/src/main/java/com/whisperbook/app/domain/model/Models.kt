@@ -274,7 +274,7 @@ enum class NarrationLanguage(
     val defaultPauses: PauseProfile,
 ) {
     ENGLISH("en", "English", "English", PauseProfile(200, 450)),
-    FRENCH("fr", "French", "Français", PauseProfile(220, 500)),
+    FRENCH("fr", "French", "Français", PauseProfile(250, 500)),
     ARABIC("ar", "Arabic", "العربية", PauseProfile(250, 550)),
     ;
 

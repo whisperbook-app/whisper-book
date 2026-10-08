@@ -89,13 +89,10 @@ internal object SettingsPreferencesCodec {
                 code to if (preferences[pauseAutomaticKey(code)] == true) {
                     null
                 } else {
-                    canonicalPauses(
-                        language,
-                        PauseProfile(
-                            clauseMs = preferences[clausePauseKey(code)] ?: language.defaultPauses.clauseMs,
-                            sentenceMs = preferences[sentencePauseKey(code)] ?: language.defaultPauses.sentenceMs,
-                        ),
-                    )
+                    PauseProfile(
+                        clauseMs = preferences[clausePauseKey(code)] ?: language.defaultPauses.clauseMs,
+                        sentenceMs = preferences[sentencePauseKey(code)] ?: language.defaultPauses.sentenceMs,
+                    ).normalized()
                 }
             },
             sleepTimerMinutes = (preferences[sleepTimerMinutes] ?: defaults.sleepTimerMinutes)
@@ -122,7 +119,7 @@ internal object SettingsPreferencesCodec {
             val pauses = if (settings.pauseDefaults.containsKey(code)) settings.pauseDefaults[code] else language.defaultPauses
             preferences[pauseAutomaticKey(code)] = pauses == null
             if (pauses != null) {
-                val normalized = canonicalPauses(language, pauses)
+                val normalized = pauses.normalized()
                 preferences[clausePauseKey(code)] = normalized.clauseMs
                 preferences[sentencePauseKey(code)] = normalized.sentenceMs
             }
@@ -143,10 +140,6 @@ internal object SettingsPreferencesCodec {
     private const val MIN_SLEEP_TIMER_MINUTES = 0
     private const val MAX_SLEEP_TIMER_MINUTES = 24 * 60
     private const val MIN_AUDIO_CACHE_BYTES = 64L * 1024L * 1024L
-
-    /** Built-in language defaults are kept exactly; user-chosen values snap to the 50 ms grid. */
-    private fun canonicalPauses(language: NarrationLanguage, pauses: PauseProfile): PauseProfile =
-        if (pauses == language.defaultPauses) pauses else pauses.normalized()
 
     private fun normalizeInstalledPacks(codes: Set<String>): Set<String> = codes
         .filterTo(linkedSetOf()) { it in NarrationLanguage.supportedCodes }

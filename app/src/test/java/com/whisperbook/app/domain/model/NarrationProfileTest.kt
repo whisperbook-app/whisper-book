@@ -8,7 +8,7 @@ class NarrationProfileTest {
     @Test
     fun `language defaults match the spec`() {
         assertEquals(PauseProfile(200, 450), NarrationLanguage.ENGLISH.defaultPauses)
-        assertEquals(PauseProfile(220, 500), NarrationLanguage.FRENCH.defaultPauses)
+        assertEquals(PauseProfile(250, 500), NarrationLanguage.FRENCH.defaultPauses)
         assertEquals(PauseProfile(250, 550), NarrationLanguage.ARABIC.defaultPauses)
     }
 

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.whisperbook.app.domain.model.AppSettings
+import com.whisperbook.app.domain.model.NarrationLanguage
 import com.whisperbook.app.domain.model.PauseProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -126,6 +127,16 @@ class SettingsPreferencesCodecTest {
     @Test
     fun `missing pause keys decode to built-in language defaults`() {
         val decoded = SettingsPreferencesCodec.decode(mutablePreferencesOf())
-        assertEquals(PauseProfile(220, 500), decoded.pauseDefaults["fr"])
+        assertEquals(PauseProfile(250, 500), decoded.pauseDefaults["fr"])
+    }
+
+    @Test
+    fun `built-in pause defaults survive a write and decode round trip unchanged`() {
+        val preferences = mutablePreferencesOf()
+        SettingsPreferencesCodec.write(preferences, AppSettings())
+        val decoded = SettingsPreferencesCodec.decode(preferences)
+        NarrationLanguage.entries.forEach { language ->
+            assertEquals(language.defaultPauses, decoded.pauseDefaults[language.code])
+        }
     }
 }
