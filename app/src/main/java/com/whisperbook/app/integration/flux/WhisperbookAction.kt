@@ -1,5 +1,6 @@
 package com.whisperbook.app.integration.flux
 
+import com.whisperbook.app.domain.model.PauseProfile
 import android.net.Uri
 import com.whisperbook.app.domain.model.SpeakerCorrectionScope
 import com.whisperbook.app.domain.model.VoiceRegenerationScope
@@ -45,7 +46,15 @@ sealed interface WhisperbookAction {
         val scope: SpeakerCorrectionScope,
     ) : WhisperbookAction
     data object CycleSpeed : WhisperbookAction
-    data object CycleNarrationChunkSize : WhisperbookAction
+    data class SetBookVoicePace(val pace: Float) : WhisperbookAction
+    data class SetBookPhrasing(val chars: Int) : WhisperbookAction
+    data class SetBookPauses(val pauses: PauseProfile?) : WhisperbookAction
+    data class ResetBookPauses(val languageCode: String) : WhisperbookAction
+    data class ReseedBookPausesForLanguage(val previousCode: String, val nextCode: String) : WhisperbookAction
+    data class SetDefaultVoicePace(val pace: Float) : WhisperbookAction
+    data class SetDefaultPhrasing(val chars: Int) : WhisperbookAction
+    data class SetPauseDefault(val languageCode: String, val pauses: PauseProfile?) : WhisperbookAction
+    data class SetPlaybackSpeed(val speed: Float) : WhisperbookAction
     data class DownloadLanguagePack(val languageCode: String) : WhisperbookAction
     data class SelectNarrationLanguage(val languageCode: String) : WhisperbookAction
     data object CycleSleepTimer : WhisperbookAction

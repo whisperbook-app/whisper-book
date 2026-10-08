@@ -10,6 +10,8 @@ import com.whisperbook.app.domain.model.BookMp3ExportProgress
 import com.whisperbook.app.domain.model.BookMp3ExportStage
 import com.whisperbook.app.domain.model.NarrationLanguage
 import com.whisperbook.app.domain.model.Book
+import com.whisperbook.app.domain.model.PauseProfile
+import com.whisperbook.app.domain.model.VoicePace
 import com.whisperbook.app.domain.model.BookVoiceDefaults
 import com.whisperbook.app.domain.model.Chapter
 import com.whisperbook.app.domain.model.ChapterPlanEntry
@@ -42,6 +44,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -422,7 +425,16 @@ class WhisperbookViewModel(
                 action.scope,
             )
             WhisperbookAction.CycleSpeed -> cycleSpeed()
-            WhisperbookAction.CycleNarrationChunkSize -> cycleNarrationChunkSize()
+            is WhisperbookAction.SetBookVoicePace -> setBookVoicePace(action.pace)
+            is WhisperbookAction.SetBookPhrasing -> setBookPhrasing(action.chars)
+            is WhisperbookAction.SetBookPauses -> setBookPauses(action.pauses)
+            is WhisperbookAction.ResetBookPauses -> resetBookPauses(action.languageCode)
+            is WhisperbookAction.ReseedBookPausesForLanguage ->
+                reseedBookPausesForLanguage(action.previousCode, action.nextCode)
+            is WhisperbookAction.SetDefaultVoicePace -> setDefaultVoicePace(action.pace)
+            is WhisperbookAction.SetDefaultPhrasing -> setDefaultPhrasing(action.chars)
+            is WhisperbookAction.SetPauseDefault -> setPauseDefault(action.languageCode, action.pauses)
+            is WhisperbookAction.SetPlaybackSpeed -> setPlaybackSpeed(action.speed)
             is WhisperbookAction.DownloadLanguagePack -> downloadLanguagePack(action.languageCode)
             is WhisperbookAction.SelectNarrationLanguage -> selectNarrationLanguage(action.languageCode)
             WhisperbookAction.CycleSleepTimer -> cycleSleepTimer()
@@ -839,8 +851,9 @@ class WhisperbookViewModel(
                     languageCode,
                 ),
                 voice = voice,
-                speed = snapshot.settings.defaultVoicePace,
+                speed = snapshot.selectedBook?.voicePace ?: snapshot.settings.defaultVoicePace,
                 languageCode = languageCode,
+                pauses = snapshot.selectedBook?.pauses,
             ).getOrThrow()
             "Played ${voice.displayName} for ${character.displayName}."
         }.also { voicePreviewJob = it }
@@ -867,8 +880,9 @@ class WhisperbookViewModel(
             services.voicePreviewPlayer.play(
                 text = voicePreviewText(characterName, language.code),
                 voice = voice,
-                speed = snapshot.settings.defaultVoicePace,
+                speed = snapshot.selectedBook?.voicePace ?: snapshot.settings.defaultVoicePace,
                 languageCode = language.code,
+                pauses = snapshot.selectedBook?.pauses,
             ).getOrThrow()
             "Played ${voice.displayName} preview."
         }.also { voicePreviewJob = it }
@@ -947,19 +961,66 @@ class WhisperbookViewModel(
         null
     }
 
-    fun cycleNarrationChunkSize() {
-        val current = uiState.value.settings.defaultPhrasingChars
-        val sizes = NarrationTextChunker.CONFIGURABLE_SIZES
-        setNarrationChunkSize(sizes.firstOrNull { it > current } ?: sizes.first())
+    private fun updateSelectedBookVoiceSettings(
+        transform: (Book) -> Triple<Float, Int, PauseProfile?>,
+    ) = launchOperation(diagnosticEvent = "book_voice_settings") {
+        val bookId = currentStoreState.selectedBookId ?: error("Open a book first")
+        // Serialized, and read from the repository (not the lagging books StateFlow), so
+        // back-to-back writes such as en -> fr -> ar each see the previous one's result.
+        voiceSettingsMutex.withLock {
+            val book = services.libraryRepository.observeBook(bookId).first() ?: error("Open a book first")
+            check(!book.storyReviewConfirmed) { "Voice settings are fixed once voices are generated" }
+            val (pace, phrasing, pauses) = transform(book)
+            services.libraryRepository.updateBookVoiceSettings(bookId, pace, phrasing, pauses)
+        }
+        null
     }
 
-    fun setNarrationChunkSize(maxChars: Int) = launchOperation(
-        "Updating narration chunk size",
-        "narration_chunk_update",
-    ) {
-        val normalized = NarrationTextChunker.normalizeMaxChars(maxChars)
-        services.settingsRepository.update { it.copy(defaultPhrasingChars = normalized) }
-        "Default phrasing updated for new books."
+    private val voiceSettingsMutex = Mutex()
+
+    fun setBookVoicePace(pace: Float) =
+        updateSelectedBookVoiceSettings { Triple(VoicePace.snap(pace), it.phrasingChars, it.pauses) }
+
+    fun setBookPhrasing(chars: Int) = updateSelectedBookVoiceSettings {
+        Triple(it.voicePace, NarrationTextChunker.normalizeMaxChars(chars), it.pauses)
+    }
+
+    fun setBookPauses(pauses: PauseProfile?) =
+        updateSelectedBookVoiceSettings { Triple(it.voicePace, it.phrasingChars, pauses?.normalized()) }
+
+    /** Restores the book's pauses to the settings default for [languageCode] (the setup language). */
+    fun resetBookPauses(languageCode: String) = updateSelectedBookVoiceSettings { book ->
+        Triple(book.voicePace, book.phrasingChars, uiState.value.settings.pausesFor(languageCode))
+    }
+
+    fun reseedBookPausesForLanguage(previousCode: String, nextCode: String) =
+        updateSelectedBookVoiceSettings { book ->
+            val settings = uiState.value.settings
+            val pauses = if (book.pauses == settings.pausesFor(previousCode)) {
+                settings.pausesFor(nextCode)
+            } else {
+                book.pauses
+            }
+            Triple(book.voicePace, book.phrasingChars, pauses)
+        }
+
+    fun setDefaultVoicePace(pace: Float) = launchOperation {
+        services.settingsRepository.update { it.copy(defaultVoicePace = VoicePace.snap(pace)) }
+        null
+    }
+
+    fun setDefaultPhrasing(chars: Int) = launchOperation {
+        services.settingsRepository.update {
+            it.copy(defaultPhrasingChars = NarrationTextChunker.normalizeMaxChars(chars))
+        }
+        null
+    }
+
+    fun setPauseDefault(languageCode: String, pauses: PauseProfile?) = launchOperation {
+        services.settingsRepository.update {
+            it.copy(pauseDefaults = it.pauseDefaults + (languageCode to pauses?.normalized()))
+        }
+        null
     }
 
     fun downloadLanguagePack(languageCode: String): Job {

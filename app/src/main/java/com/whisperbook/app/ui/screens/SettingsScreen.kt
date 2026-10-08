@@ -1,5 +1,6 @@
 package com.whisperbook.app.ui.screens
 
+import com.whisperbook.app.domain.NarrationTextChunker
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,7 +52,10 @@ fun SettingsScreen(
                     "Narration phrasing",
                     value = narrationPacingLabel(appState.defaultPhrasingChars),
                     icon = Icons.Outlined.Tune,
-                    onClick = appState::cycleNarrationChunkSize,
+                    onClick = {
+                        val sizes = NarrationTextChunker.CONFIGURABLE_SIZES
+                        appState.setDefaultPhrasing(sizes.firstOrNull { it > appState.defaultPhrasingChars } ?: sizes.first())
+                    },
                 )
                 Text(
                     "Paragraphs stay together when the local voice model allows it. Long paragraphs split at sentence boundaries.",

@@ -11,6 +11,8 @@ import com.whisperbook.app.domain.model.ChapterPlanEntry
 import com.whisperbook.app.domain.model.CharacterColorRole
 import com.whisperbook.app.domain.model.CharacterVoiceAssignment
 import com.whisperbook.app.domain.model.NarrationLanguage
+import com.whisperbook.app.domain.model.PauseProfile
+import com.whisperbook.app.domain.model.PlaybackSpeed
 import com.whisperbook.app.domain.model.Passage
 import com.whisperbook.app.domain.model.PlaybackCursor
 import com.whisperbook.app.domain.model.PreparationRunState
@@ -27,6 +29,47 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WhisperbookAppStateTest {
+    private fun voiceBook(storyReviewConfirmed: Boolean) = Book(
+        id = "voice-book",
+        title = "Voices",
+        author = null,
+        format = BookFormat.EPUB,
+        sourceUri = null,
+        privateSourcePath = null,
+        coverPath = null,
+        preparation = PreparationState.Ready,
+        currentChapterId = null,
+        currentPassageId = null,
+        progressFraction = 0f,
+        lastOpenedAtEpochMs = 1L,
+        voicePace = 1.1f,
+        phrasingChars = 240,
+        pauses = PauseProfile(300, 600),
+        storyReviewConfirmed = storyReviewConfirmed,
+    )
+
+    @Test
+    fun `book voice settings mirror the selected book and lock after the story review`() {
+        val state = WhisperbookAppState()
+        state.synchronize(WhisperbookUiSnapshot(selectedBook = voiceBook(storyReviewConfirmed = true)))
+        assertTrue(state.bookVoiceSettingsLocked)
+        assertEquals(1.1f, state.bookVoicePace)
+        assertEquals(240, state.bookPhrasingChars)
+        assertEquals(PauseProfile(300, 600), state.bookPauses)
+
+        val open = WhisperbookAppState()
+        open.synchronize(WhisperbookUiSnapshot(selectedBook = voiceBook(storyReviewConfirmed = false)))
+        assertFalse(open.bookVoiceSettingsLocked)
+    }
+
+    @Test
+    fun `player speed cycles the shared playback speed list`() {
+        val state = WhisperbookAppState()
+        state.synchronize(WhisperbookUiSnapshot(settings = AppSettings(playbackSpeed = 1.0f)))
+        state.cycleSpeed()
+        assertEquals(PlaybackSpeed.VALUES[2], state.playbackSpeed)
+    }
+
     @Test
     fun `language changes expose and select only compatible voices`() {
         val book = Book(

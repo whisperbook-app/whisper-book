@@ -710,7 +710,6 @@ private class NavigationBookActions(
         scope: SpeakerCorrectionScope,
     ) = Unit
     override fun cycleSpeed() = Unit
-    override fun cycleNarrationChunkSize() = Unit
     override fun downloadLanguagePack(languageCode: String) = Unit
     override fun selectNarrationLanguage(languageCode: String) = Unit
     override fun cycleSleepTimer() = Unit
