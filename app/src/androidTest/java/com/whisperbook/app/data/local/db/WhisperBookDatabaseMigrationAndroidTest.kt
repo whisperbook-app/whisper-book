@@ -419,6 +419,45 @@ class WhisperBookDatabaseMigrationAndroidTest {
         }
     }
 
+    @Test
+    fun migration8To9KeepsExistingBooksOnAutomaticPauses() {
+        migrationHelper.createDatabase(DATABASE_NAME, 8).apply {
+            execSQL(
+                """
+                INSERT INTO books (
+                    id, title, author, format, source_uri, private_source_path, source_sha256,
+                    cover_path, current_chapter_id, current_passage_id, progress_fraction,
+                    last_opened_at_epoch_ms, narration_language_code,
+                    narration_profile_revision, narration_profile_seeded,
+                    preferred_narrator_voice_id, narration_setup_confirmed, story_review_confirmed
+                ) VALUES (
+                    'old', 'Old Story', NULL, 'EPUB', NULL, NULL, NULL,
+                    NULL, NULL, NULL, 0.5, 1, 'en', 1, 1, 'bella', 1, 1
+                )
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            DATABASE_NAME,
+            9,
+            true,
+            WhisperBookDatabase.MIGRATION_8_9,
+        ).use { database ->
+            database.query(
+                "SELECT voice_pace, phrasing_chars, clause_pause_ms, sentence_pause_ms " +
+                    "FROM books WHERE id = 'old'",
+            ).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(1.0f, c.getFloat(0), 0f)
+                assertEquals(160, c.getInt(1))
+                assertTrue(c.isNull(2))
+                assertTrue(c.isNull(3))
+            }
+        }
+    }
+
     private companion object {
         const val DATABASE_NAME = "profile-migration-test"
     }

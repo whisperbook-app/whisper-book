@@ -4,6 +4,8 @@ import android.net.Uri
 import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.AudioSegment
 import com.whisperbook.app.domain.model.Book
+import com.whisperbook.app.domain.model.BookVoiceDefaults
+import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.BookFormat
 import com.whisperbook.app.domain.model.Chapter
 import com.whisperbook.app.domain.model.ChapterPlanEntry
@@ -225,7 +227,10 @@ interface LibraryRepository {
     suspend fun importBook(
         uri: Uri,
         narrationLanguageCode: String = "en",
+        voiceDefaults: BookVoiceDefaults = BookVoiceDefaults(),
     ): Result<String>
+    /** Fails with "Voice settings are fixed once voices are generated" after the story review. */
+    suspend fun updateBookVoiceSettings(bookId: String, voicePace: Float, phrasingChars: Int, pauses: PauseProfile?)
     suspend fun confirmNarrationSetup(bookId: String, languageCode: String, narratorVoiceId: String)
     /** Records that the listener reviewed the attributed story, opening voice generation. */
     suspend fun confirmStoryReview(bookId: String)

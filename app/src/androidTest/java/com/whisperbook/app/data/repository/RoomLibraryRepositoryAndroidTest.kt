@@ -13,6 +13,8 @@ import com.whisperbook.app.data.local.db.PreparationJobEntity
 import com.whisperbook.app.domain.BookImporter
 import com.whisperbook.app.domain.ImportedBook
 import com.whisperbook.app.domain.model.BookFormat
+import com.whisperbook.app.domain.model.BookVoiceDefaults
+import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.PreparationStage
 import com.whisperbook.app.engine.metadata.AppPrivateCharacterMetadataCatalog
 import com.whisperbook.app.engine.document.PublicationMarkdownFiles
@@ -173,6 +175,46 @@ class RoomLibraryRepositoryAndroidTest {
             assertEquals(0, updatedHeaders.first().unattributedPassageCount)
             assertTrue(updatedHeaders.first().isAttributed)
             assertEquals("narration-outside-dialogue", updatedSelected.passages.single().attributionRule)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun voiceSettingsAreSeededOnImportAndRejectedAfterStoryReview() = runBlocking {
+        val database = Room.inMemoryDatabaseBuilder(context, WhisperBookDatabase::class.java).build()
+        val importer = object : BookImporter {
+            override suspend fun import(uri: Uri): Result<ImportedBook> = Result.success(
+                ImportedBook(
+                    title = "Voice book",
+                    author = null,
+                    format = BookFormat.PDF,
+                    privateFile = File(context.cacheDir, "voice-book.pdf"),
+                    sha256 = "voice-book-hash",
+                ),
+            )
+        }
+        val repository = RoomLibraryRepository(database = database, bookImporter = importer, idGenerator = { "voice-book" })
+
+        try {
+            val bookId = repository.importBook(
+                Uri.parse("content://books/voice"),
+                "fr",
+                BookVoiceDefaults(voicePace = 0.9f, phrasingChars = 80, pauses = PauseProfile(250, 500)),
+            ).getOrThrow()
+            val seeded = repository.observeBook(bookId).first()!!
+            assertEquals(0.9f, seeded.voicePace, 0f)
+            assertEquals(PauseProfile(250, 500), seeded.pauses)
+
+            repository.updateBookVoiceSettings(bookId, 1.1f, 240, PauseProfile(300, 600))
+            assertEquals(1.1f, repository.observeBook(bookId).first()!!.voicePace, 0f)
+
+            repository.confirmStoryReview(bookId)
+
+            val error = runCatching { repository.updateBookVoiceSettings(bookId, 0.8f, 80, null) }.exceptionOrNull()
+
+            assertEquals("Voice settings are fixed once voices are generated", error?.message)
+            assertEquals(1.1f, repository.observeBook(bookId).first()!!.voicePace, 0f)
         } finally {
             database.close()
         }

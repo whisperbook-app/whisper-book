@@ -10,7 +10,11 @@ import com.whisperbook.app.data.local.db.toEntity
 import com.whisperbook.app.data.local.db.toHeaderDomain
 import com.whisperbook.app.domain.BookImporter
 import com.whisperbook.app.domain.LibraryRepository
+import com.whisperbook.app.domain.NarrationTextChunker
 import com.whisperbook.app.domain.model.Book
+import com.whisperbook.app.domain.model.BookVoiceDefaults
+import com.whisperbook.app.domain.model.PauseProfile
+import com.whisperbook.app.domain.model.VoicePace
 import com.whisperbook.app.domain.model.Chapter
 import com.whisperbook.app.domain.model.ChapterPlanEntry
 import com.whisperbook.app.domain.model.CharacterVoiceAssignment
@@ -68,7 +72,30 @@ class RoomLibraryRepository(
             .observeForBook(bookId)
             .map { characters -> characters.map { it.toDomain() } }
 
-    override suspend fun importBook(uri: Uri, narrationLanguageCode: String): Result<String> {
+    override suspend fun updateBookVoiceSettings(
+        bookId: String,
+        voicePace: Float,
+        phrasingChars: Int,
+        pauses: PauseProfile?,
+    ) {
+        require(bookId.isNotBlank()) { "Book id must not be blank" }
+        val normalized = pauses?.normalized()
+        check(
+            database.bookDao().updateVoiceSettings(
+                bookId = bookId,
+                voicePace = VoicePace.snap(voicePace),
+                phrasingChars = NarrationTextChunker.normalizeMaxChars(phrasingChars),
+                clausePauseMs = normalized?.clauseMs,
+                sentencePauseMs = normalized?.sentenceMs,
+            ) == 1,
+        ) { "Voice settings are fixed once voices are generated" }
+    }
+
+    override suspend fun importBook(
+        uri: Uri,
+        narrationLanguageCode: String,
+        voiceDefaults: BookVoiceDefaults,
+    ): Result<String> {
         val initialLanguage = narrationLanguageCode
             .takeIf { it in NarrationLanguage.supportedCodes }
             ?: NarrationLanguage.ENGLISH.code
@@ -103,6 +130,10 @@ class RoomLibraryRepository(
                         preferredNarratorVoiceId = DEFAULT_NARRATOR_VOICE_ID,
                         narrationSetupConfirmed = false,
                         storyReviewConfirmed = false,
+                        voicePace = VoicePace.snap(voiceDefaults.voicePace),
+                        phrasingChars = NarrationTextChunker.normalizeMaxChars(voiceDefaults.phrasingChars),
+                        clausePauseMs = voiceDefaults.pauses?.normalized()?.clauseMs,
+                        sentencePauseMs = voiceDefaults.pauses?.normalized()?.sentenceMs,
                     ),
                 )
                 database.preparationJobDao().upsert(

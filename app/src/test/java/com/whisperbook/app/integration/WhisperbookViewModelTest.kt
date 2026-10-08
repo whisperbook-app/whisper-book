@@ -1468,6 +1468,8 @@ private class FakeServices(
         override fun close() = Unit
     }
 
+    var lastVoiceDefaults: com.whisperbook.app.domain.model.BookVoiceDefaults? = null
+
     override val libraryRepository = object : LibraryRepository {
         override fun observeBooks(): Flow<List<Book>> = books
         override fun observeBook(bookId: String): Flow<Book?> = books.map { all -> all.firstOrNull { it.id == bookId } }
@@ -1497,7 +1499,9 @@ private class FakeServices(
         override suspend fun importBook(
             uri: Uri,
             narrationLanguageCode: String,
+            voiceDefaults: com.whisperbook.app.domain.model.BookVoiceDefaults,
         ): Result<String> {
+            lastVoiceDefaults = voiceDefaults
             val book = importedBook ?: return Result.failure(UnsupportedOperationException())
             books.value = books.value.filterNot { it.id == book.id } + book
             chapters.value = chapters.value + (book.id to emptyList())
@@ -1522,6 +1526,23 @@ private class FakeServices(
                 }
             }
             events += "confirm-setup:$bookId:$languageCode:$narratorVoiceId"
+        }
+        override suspend fun updateBookVoiceSettings(
+            bookId: String,
+            voicePace: Float,
+            phrasingChars: Int,
+            pauses: com.whisperbook.app.domain.model.PauseProfile?,
+        ) {
+            check(books.value.firstOrNull { it.id == bookId }?.storyReviewConfirmed == false) {
+                "Voice settings are fixed once voices are generated"
+            }
+            books.value = books.value.map { book ->
+                if (book.id == bookId) {
+                    book.copy(voicePace = voicePace, phrasingChars = phrasingChars, pauses = pauses)
+                } else {
+                    book
+                }
+            }
         }
         override suspend fun confirmStoryReview(bookId: String) {
             books.value = books.value.map { book ->
