@@ -18,6 +18,7 @@ fun StorySlider(
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     enabled: Boolean = true,
+    steps: Int = 0,
     valueDescription: (Float) -> String = { "${(it * 100).toInt()} percent" },
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
@@ -32,6 +33,7 @@ fun StorySlider(
             .semantics { stateDescription = valueDescription(value) },
         enabled = enabled,
         valueRange = valueRange,
+        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
         interactionSource = interactionSource,
         colors = SliderDefaults.colors(

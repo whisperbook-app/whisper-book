@@ -2,8 +2,10 @@ package com.whisperbook.app.ui
 
 import android.net.Uri
 import androidx.compose.runtime.remember
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.platform.app.InstrumentationRegistry
@@ -87,6 +90,7 @@ class WhisperbookNavigationTest {
             currentChapterId = null,
             chapterCount = 0,
             narrationSetupConfirmed = false,
+            storyReviewConfirmed = false,
             preferredNarratorVoiceId = "bella",
         )
         val voices = listOf(
@@ -111,19 +115,19 @@ class WhisperbookNavigationTest {
 
         composeRule.onNodeWithText("Confirm before voices are generated").assertIsDisplayed()
         composeRule.onNodeWithText("Nothing will be recorded until you confirm these choices.").assertExists()
-        composeRule.onNodeWithText("Bella is chosen for the narration outside character dialogue.").assertExists()
+        composeRule.onNode(hasTestTag("voice-config-narrator") and hasText("Bella", substring = true)).assertExists()
 
         composeRule.onNodeWithTag("setup-language-fr").performClick()
-        composeRule.onNodeWithTag("setup-narrator-bella").performClick()
+        composeRule.onNodeWithTag("voice-config-narrator").performClick()
         composeRule.onNodeWithTag("voice-option-jasper").performClick()
-        composeRule.onNodeWithText("Jasper is chosen for the narration outside character dialogue.").assertExists()
-        composeRule.onNodeWithTag("confirm-narration-setup").performClick()
+        composeRule.onNode(hasTestTag("voice-config-narrator") and hasText("Jasper", substring = true)).assertExists()
+        composeRule.onNodeWithTag("confirm-narration-setup").performScrollTo().performClick()
 
         composeRule.runOnIdle {
             assertEquals("fr" to "jasper", confirmed)
             assertEquals(WhisperbookDestination.NarrationSetup.route, navController.currentDestination?.route)
         }
-        composeRule.onNodeWithText("Confirm before voices are generated").assertIsDisplayed()
+        composeRule.onNodeWithText("Confirm before voices are generated").performScrollTo().assertIsDisplayed()
 
         val confirmedBook = book.copy(narrationSetupConfirmed = true)
         composeRule.runOnIdle {

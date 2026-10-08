@@ -116,36 +116,24 @@ fun NarrationSetupScreen(
             }
         }
 
-        selectedVoice?.let { voice ->
-            ParchmentPanel(
-                modifier = Modifier.fillMaxWidth().testTag("narration-narrator-choice"),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-            ) {
-                SectionHeading("Narrator")
-                Text(
-                    text = "${voice.displayName} is chosen for the narration outside character dialogue.",
-                    color = WhisperbookTheme.colors.inkMuted,
-                    style = WhisperbookTheme.typography.body,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                )
-                GoldenSettingsRow(
-                    title = voice.displayName,
-                    value = "Chosen",
-                    icon = Icons.Outlined.Mic,
-                    installed = true,
-                    onClick = if (canEdit) ({ choosingNarrator = true }) else null,
-                    modifier = Modifier.testTag("setup-narrator-${voice.id}"),
-                )
-                PapercraftButton(
-                    text = "Test ${voice.displayName}",
-                    onClick = { appState.previewNarrationSetupVoice(voice.id) },
-                    enabled = bookReady && !appState.isBusy,
-                    variant = com.whisperbook.app.ui.components.PapercraftButtonVariant.Parchment,
-                    modifier = Modifier.fillMaxWidth().testTag("test-setup-narrator"),
-                )
-            }
-        }
+        VoiceConfigPanel(
+            narratorName = selectedVoice?.displayName,
+            voicePace = appState.bookVoicePace,
+            phrasingChars = appState.bookPhrasingChars,
+            pauses = appState.bookPauses,
+            languageDefaults = appState.bookPauseDefaults,
+            languageName = NarrationLanguage.fromCode(appState.narrationSetupLanguageCode)?.displayName ?: "English",
+            locked = !appState.narrationSetupRequired || appState.bookVoiceSettingsLocked,
+            enabled = !appState.isBusy,
+            onChooseNarrator = { choosingNarrator = true },
+            onPace = appState::setBookVoicePace,
+            onPhrasing = appState::setBookPhrasing,
+            onPauses = appState::setBookPauses,
+            onResetPauses = { appState.resetBookPauses(appState.narrationSetupLanguageCode) },
+            onTest = selectedVoice?.let { voice -> { appState.previewNarrationSetupVoice(voice.id) } }
+                ?.takeIf { bookReady },
+            modifier = Modifier.fillMaxWidth().testTag("narration-narrator-choice"),
+        )
 
         appState.importError?.let { error ->
             Text(

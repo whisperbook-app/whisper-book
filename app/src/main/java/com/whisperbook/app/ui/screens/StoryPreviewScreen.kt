@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,7 +81,10 @@ fun StoryPreviewScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     busyMessage: String? = null,
+    voiceSummary: String = "",
+    voiceConfig: @Composable () -> Unit = {},
 ) {
+    var editingVoice by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableStateOf(StoryPreviewTab.Characters) }
     var selectedChapterId by rememberSaveable { mutableStateOf<String?>(null) }
     var scrollTargetPassageId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -153,6 +158,30 @@ fun StoryPreviewScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().testTag("voice-config-summary"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = voiceSummary,
+                color = WhisperbookTheme.colors.paper,
+                style = WhisperbookTheme.typography.label,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                onClick = { editingVoice = true },
+                modifier = Modifier
+                    .defaultMinSize(minHeight = WhisperbookTheme.components.minimumTouchTarget)
+                    .semantics { contentDescription = "Edit voice settings" },
+            ) {
+                Text(
+                    text = "Edit",
+                    color = WhisperbookTheme.colors.paper,
+                    style = WhisperbookTheme.typography.label,
+                )
+            }
+        }
         PapercraftButton(
             text = "Generate voices",
             onClick = onGenerateVoices,
@@ -165,6 +194,10 @@ fun StoryPreviewScreen(
                 .padding(bottom = 4.dp)
                 .testTag("generate-voices"),
         )
+    }
+
+    if (editingVoice) {
+        VoiceConfigSheet(onDismiss = { editingVoice = false }) { voiceConfig() }
     }
 
     correctingPassageId?.let { passageId ->
