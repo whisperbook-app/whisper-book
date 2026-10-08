@@ -123,14 +123,15 @@ fun NarrationSetupScreen(
             pauses = appState.bookPauses,
             languageDefaults = appState.bookPauseDefaults,
             languageName = NarrationLanguage.fromCode(appState.narrationSetupLanguageCode)?.displayName ?: "English",
-            locked = !canEdit,
+            locked = !appState.narrationSetupRequired || appState.bookVoiceSettingsLocked,
+            enabled = !appState.isBusy,
             onChooseNarrator = { choosingNarrator = true },
             onPace = appState::setBookVoicePace,
             onPhrasing = appState::setBookPhrasing,
             onPauses = appState::setBookPauses,
             onResetPauses = { appState.resetBookPauses(appState.narrationSetupLanguageCode) },
             onTest = selectedVoice?.let { voice -> { appState.previewNarrationSetupVoice(voice.id) } }
-                ?.takeIf { bookReady && !appState.isBusy },
+                ?.takeIf { bookReady },
             modifier = Modifier.fillMaxWidth().testTag("narration-narrator-choice"),
         )
 

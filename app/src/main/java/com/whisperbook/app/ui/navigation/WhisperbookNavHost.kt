@@ -240,7 +240,6 @@ fun WhisperbookNavHost(
                         languageDefaults = appState.bookPauseDefaults,
                         languageName = languageName,
                     ),
-                    voiceConfigLocked = appState.bookVoiceSettingsLocked,
                     voiceConfig = {
                         GoldenSettingsRow(title = "Language", value = languageName)
                         VoiceConfigPanel(

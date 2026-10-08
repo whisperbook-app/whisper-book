@@ -183,25 +183,27 @@ fun WhisperbookApp(
                         .padding(top = WhisperbookTheme.spacing.sm)
                         .testTag("app-safe-area"),
                 ) {
+                    val preparation = appState.preparationStatus
+                    val overlayHiddenRoutes = setOf(
+                        WhisperbookDestination.Parsing.route,
+                        WhisperbookDestination.Processing.route,
+                    )
+                    val showPreparation = (appState.isBookPreparing || appState.isBookParsing) &&
+                        currentRoute !in overlayHiddenRoutes
+                    val showStatusOverlay = (appState.isBusy || showPreparation) &&
+                        currentRoute !in overlayHiddenRoutes
                     WhisperbookNavHost(
                         navController = navController,
                         appState = appState,
-                        contentPadding = PaddingValues.Zero,
+                        // Screens scroll their content above the floating status card.
+                        contentPadding = if (showStatusOverlay) {
+                            PaddingValues(bottom = BackgroundStatusReservedHeight)
+                        } else {
+                            PaddingValues.Zero
+                        },
                         startDestination = startDestination,
                     )
-                    val preparation = appState.preparationStatus
-                    val showPreparation = (appState.isBookPreparing || appState.isBookParsing) &&
-                        currentRoute !in setOf(
-                            WhisperbookDestination.Parsing.route,
-                            WhisperbookDestination.Processing.route,
-                        )
-                    if (
-                        (appState.isBusy || showPreparation) &&
-                        currentRoute !in setOf(
-                            WhisperbookDestination.Parsing.route,
-                            WhisperbookDestination.Processing.route,
-                        )
-                    ) {
+                    if (showStatusOverlay) {
                         val operationTakesPriority = appState.isBusy
                         BackgroundWorkStatus(
                             message = if (operationTakesPriority) {
@@ -231,6 +233,9 @@ fun WhisperbookApp(
         }
     }
 }
+
+/** Space screens keep clear at the bottom while the floating status card is visible. */
+internal val BackgroundStatusReservedHeight = 96.dp
 
 @Composable
 private fun BackgroundWorkStatus(

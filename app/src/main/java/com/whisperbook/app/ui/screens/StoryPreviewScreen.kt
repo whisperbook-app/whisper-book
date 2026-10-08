@@ -82,7 +82,6 @@ fun StoryPreviewScreen(
     modifier: Modifier = Modifier,
     busyMessage: String? = null,
     voiceSummary: String = "",
-    voiceConfigLocked: Boolean = false,
     voiceConfig: @Composable () -> Unit = {},
 ) {
     var editingVoice by rememberSaveable { mutableStateOf(false) }

@@ -54,6 +54,8 @@ import com.whisperbook.app.ui.theme.WhisperbookTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
+internal const val LOCKED_REASON = "Set when voices were generated"
+
 private val PHRASING_CHOICES = listOf("Short" to 80, "Natural" to 160, "Long" to 240)
 
 internal fun phrasingLabel(chars: Int): String = when {
@@ -94,10 +96,20 @@ internal fun VoiceConfigPanel(
     onResetPauses: () -> Unit,
     onTest: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** False while something else is busy: controls stay visible but cannot be used. */
+    enabled: Boolean = true,
 ) {
     val colors = WhisperbookTheme.colors
+    val interactive = enabled && !locked
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val lockedSemantics = if (locked) Modifier.semantics { disabled() } else Modifier
+    fun lockedSemantics(value: String? = null): Modifier = if (locked) {
+        Modifier.semantics(mergeDescendants = true) {
+            disabled()
+            stateDescription = listOfNotNull(value, LOCKED_REASON).joinToString(". ")
+        }
+    } else {
+        Modifier
+    }
 
     ParchmentPanel(
         modifier = modifier.testTag("voice-config-panel"),
@@ -106,7 +118,7 @@ internal fun VoiceConfigPanel(
         SectionHeading("Voice")
         if (locked) {
             Text(
-                text = "Set when voices were generated",
+                text = LOCKED_REASON,
                 color = colors.inkMuted,
                 style = WhisperbookTheme.typography.label,
                 textAlign = TextAlign.Center,
@@ -118,8 +130,8 @@ internal fun VoiceConfigPanel(
             value = "Chosen",
             icon = Icons.Outlined.Mic,
             installed = true,
-            onClick = if (locked) null else onChooseNarrator,
-            modifier = Modifier.then(lockedSemantics).testTag("voice-config-narrator"),
+            onClick = if (interactive) onChooseNarrator else null,
+            modifier = lockedSemantics("Chosen").testTag("voice-config-narrator"),
         )
         CompactDivider()
 
@@ -130,8 +142,14 @@ internal fun VoiceConfigPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = WhisperbookTheme.components.minimumTouchTarget)
-                .then(lockedSemantics)
-                .semantics(mergeDescendants = true) { stateDescription = "Voice pace $paceText times" }
+                .then(lockedSemantics("Voice pace $paceText times"))
+                .then(
+                    if (locked) {
+                        Modifier
+                    } else {
+                        Modifier.semantics(mergeDescendants = true) { stateDescription = "Voice pace $paceText times" }
+                    },
+                )
                 .padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -144,7 +162,7 @@ internal fun VoiceConfigPanel(
             if (!locked) {
                 IconButton(
                     onClick = { onPace(VoicePace.VALUES[paceIndex - 1]) },
-                    enabled = paceIndex > 0,
+                    enabled = enabled && paceIndex > 0,
                     modifier = Modifier.size(WhisperbookTheme.components.minimumTouchTarget),
                 ) {
                     Icon(Icons.Outlined.Remove, contentDescription = "Slower voice pace", tint = colors.action)
@@ -160,7 +178,7 @@ internal fun VoiceConfigPanel(
             if (!locked) {
                 IconButton(
                     onClick = { onPace(VoicePace.VALUES[paceIndex + 1]) },
-                    enabled = paceIndex < VoicePace.VALUES.lastIndex,
+                    enabled = enabled && paceIndex < VoicePace.VALUES.lastIndex,
                     modifier = Modifier.size(WhisperbookTheme.components.minimumTouchTarget),
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = "Faster voice pace", tint = colors.action)
@@ -195,9 +213,10 @@ internal fun VoiceConfigPanel(
                         .paperSelectable(
                             selected = selected,
                             onClick = { onPhrasing(chars) },
-                            enabled = !locked,
+                            enabled = interactive,
                             role = Role.RadioButton,
                         )
+                        .then(lockedSemantics(if (selected) "Selected" else null))
                         .testTag("phrasing-$chars"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -220,21 +239,29 @@ internal fun VoiceConfigPanel(
                 pauses == languageDefaults -> "$languageName defaults"
                 else -> "Custom"
             },
-            onClick = if (locked) null else ({ expanded = !expanded }),
-            modifier = Modifier.then(lockedSemantics).testTag("voice-config-advanced"),
+            onClick = if (interactive) ({ expanded = !expanded }) else null,
+            modifier = lockedSemantics(
+                when {
+                    pauses == null -> "Automatic"
+                    pauses == languageDefaults -> "$languageName defaults"
+                    else -> "Custom"
+                },
+            ).testTag("voice-config-advanced"),
         )
         if (expanded && !locked) {
             if (pauses != null) {
-                PauseSliders(pauses, onPauses)
+                PauseSliders(pauses, onPauses, interactive)
                 PapercraftButton(
                     text = "Automatic (model)",
                     onClick = { onPauses(null) },
+                    enabled = interactive,
                     variant = PapercraftButtonVariant.Parchment,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("pause-automatic"),
                 )
                 PapercraftButton(
                     text = "Reset",
                     onClick = onResetPauses,
+                    enabled = interactive,
                     variant = PapercraftButtonVariant.Parchment,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("pause-reset"),
                 )
@@ -249,7 +276,7 @@ internal fun VoiceConfigPanel(
                 PapercraftButton(
                     text = "Use $languageName defaults",
                     onClick = { onPauses(languageDefaults) },
-                    enabled = languageDefaults != null,
+                    enabled = interactive && languageDefaults != null,
                     variant = PapercraftButtonVariant.Parchment,
                     modifier = Modifier.fillMaxWidth().testTag("pause-use-defaults"),
                 )
@@ -260,6 +287,7 @@ internal fun VoiceConfigPanel(
             PapercraftButton(
                 text = "Test ${narratorName ?: "narrator"}",
                 onClick = onTest,
+                enabled = enabled,
                 variant = PapercraftButtonVariant.Parchment,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("test-setup-narrator"),
             )
@@ -268,7 +296,7 @@ internal fun VoiceConfigPanel(
 }
 
 @Composable
-private fun PauseSliders(pauses: PauseProfile, onPauses: (PauseProfile?) -> Unit) {
+private fun PauseSliders(pauses: PauseProfile, onPauses: (PauseProfile?) -> Unit, enabled: Boolean) {
     val colors = WhisperbookTheme.colors
     var clause by remember(pauses) { mutableFloatStateOf(pauses.clauseMs.toFloat()) }
     var sentence by remember(pauses) { mutableFloatStateOf(pauses.sentenceMs.toFloat()) }
@@ -285,6 +313,7 @@ private fun PauseSliders(pauses: PauseProfile, onPauses: (PauseProfile?) -> Unit
         onValueChange = { clause = it },
         valueRange = PauseProfile.CLAUSE_RANGE.first.toFloat()..PauseProfile.CLAUSE_RANGE.last.toFloat(),
         steps = 11,
+        enabled = enabled,
         valueDescription = { "Comma pause, ${it.roundToInt()} milliseconds" },
         onValueChangeFinished = ::commit,
         modifier = Modifier.fillMaxWidth().testTag("pause-clause-slider"),
@@ -300,6 +329,7 @@ private fun PauseSliders(pauses: PauseProfile, onPauses: (PauseProfile?) -> Unit
         onValueChange = { sentence = it },
         valueRange = PauseProfile.SENTENCE_RANGE.first.toFloat()..PauseProfile.SENTENCE_RANGE.last.toFloat(),
         steps = 20,
+        enabled = enabled,
         valueDescription = { "Sentence pause, ${it.roundToInt()} milliseconds" },
         onValueChangeFinished = ::commit,
         modifier = Modifier.fillMaxWidth().testTag("pause-sentence-slider"),

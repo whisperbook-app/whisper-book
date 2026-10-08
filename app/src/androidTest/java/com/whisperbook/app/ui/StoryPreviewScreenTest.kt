@@ -128,7 +128,6 @@ class StoryPreviewScreenTest {
                     onGenerateVoices = onGenerateVoices,
                     onBack = {},
                     voiceSummary = voiceSummary,
-                    voiceConfigLocked = false,
                     voiceConfig = {
                         VoiceConfigPanel(
                             narratorName = "Clara", voicePace = 1.0f, phrasingChars = 160, pauses = null,
