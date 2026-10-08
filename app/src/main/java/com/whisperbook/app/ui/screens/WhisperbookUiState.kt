@@ -390,7 +390,7 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
         private set
     var storyReviewRequired by mutableStateOf(false)
         private set
-    var narrationChunkChars by mutableIntStateOf(NarrationTextChunker.TARGET_CHARS)
+    var defaultPhrasingChars by mutableIntStateOf(NarrationTextChunker.TARGET_CHARS)
         private set
     var installedLanguagePackCodes by mutableStateOf(setOf(NarrationLanguage.ENGLISH.code))
         private set
@@ -623,7 +623,7 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
             )
             synchronizedPassageChapter = snapshot.selectedChapter
             synchronizedPassageCharacters = snapshot.characters
-            synchronizedPassageChunkChars = snapshot.settings.narrationChunkChars
+            synchronizedPassageChunkChars = snapshot.settings.defaultPhrasingChars
             passagesSynchronized = true
         }
         if (shouldSynchronizeStory(snapshot)) {
@@ -636,7 +636,7 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
             storyCast.addAll(story.cast)
             synchronizedStoryChapters = snapshot.storyChapters
             synchronizedStoryCharacters = snapshot.characters
-            synchronizedStoryChunkChars = snapshot.settings.narrationChunkChars
+            synchronizedStoryChunkChars = snapshot.settings.defaultPhrasingChars
         }
         snapshot.preparation?.let { preparation ->
             preparationStatus = preparation
@@ -684,11 +684,11 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
         autoScroll = snapshot.settings.autoScroll
         keepScreenAwake = snapshot.settings.keepScreenAwake
         largerText = snapshot.settings.largerText
-        speed = snapshot.settings.speakingSpeed
+        speed = snapshot.settings.playbackSpeed
         sleepMinutes = snapshot.settings.sleepTimerMinutes
         localStorageBytes = snapshot.localStorageBytes.coerceAtLeast(0L)
         storageLimitBytes = snapshot.settings.audioCacheLimitBytes.coerceAtLeast(1L)
-        narrationChunkChars = snapshot.settings.narrationChunkChars
+        defaultPhrasingChars = snapshot.settings.defaultPhrasingChars
         installedLanguagePackCodes = snapshot.settings.installedLanguagePackCodes
         importError = snapshot.errorMessage
         isBusy = snapshot.isBusy
@@ -755,25 +755,25 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
         !passagesSynchronized ||
             snapshot.selectedChapter !== synchronizedPassageChapter ||
             snapshot.characters !== synchronizedPassageCharacters ||
-            snapshot.settings.narrationChunkChars != synchronizedPassageChunkChars
+            snapshot.settings.defaultPhrasingChars != synchronizedPassageChunkChars
 
     private fun shouldSynchronizeStory(snapshot: WhisperbookUiSnapshot): Boolean =
         snapshot.storyChapters !== synchronizedStoryChapters ||
             snapshot.characters !== synchronizedStoryCharacters ||
-            snapshot.settings.narrationChunkChars != synchronizedStoryChunkChars
+            snapshot.settings.defaultPhrasingChars != synchronizedStoryChunkChars
 
     private fun projectStory(snapshot: WhisperbookUiSnapshot): StoryPreviewProjection =
         projectStoryPreview(
             chapters = snapshot.storyChapters,
             characters = snapshot.characters,
-            maxChars = snapshot.settings.narrationChunkChars,
+            maxChars = snapshot.settings.defaultPhrasingChars,
         )
 
     private fun projectPassages(snapshot: WhisperbookUiSnapshot): List<PassageUi> =
         projectPlaybackPassages(
             chapter = snapshot.selectedChapter,
             characters = snapshot.characters,
-            maxChars = snapshot.settings.narrationChunkChars,
+            maxChars = snapshot.settings.defaultPhrasingChars,
         )
 
     private fun projectReaderPassages(
@@ -1034,8 +1034,8 @@ class WhisperbookAppState(private val productionActions: WhisperbookUiActions? =
 
     fun cycleNarrationChunkSize() {
         val sizes = NarrationTextChunker.CONFIGURABLE_SIZES
-        val next = sizes.firstOrNull { it > narrationChunkChars } ?: sizes.first()
-        narrationChunkChars = next
+        val next = sizes.firstOrNull { it > defaultPhrasingChars } ?: sizes.first()
+        defaultPhrasingChars = next
         passagesSynchronized = false
         productionActions?.cycleNarrationChunkSize()
     }

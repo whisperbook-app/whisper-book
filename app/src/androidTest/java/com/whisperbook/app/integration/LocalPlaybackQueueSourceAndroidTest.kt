@@ -217,7 +217,7 @@ class LocalPlaybackQueueSourceAndroidTest {
                 voices = TEST_VOICES,
                 modelVersion = TEST_MODEL_VERSION,
                 expectedSampleRate = TEST_SAMPLE_RATE,
-                settingsFlow = flowOf(AppSettings(narrationChunkChars = 80)),
+                settingsFlow = flowOf(AppSettings(defaultPhrasingChars = 80)),
             )
 
             val queue = source.load(BOOK_A, CHAPTER_A1).getOrThrow()

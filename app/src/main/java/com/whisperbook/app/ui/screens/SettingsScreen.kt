@@ -49,7 +49,7 @@ fun SettingsScreen(
                 CompactDivider()
                 GoldenSettingsRow(
                     "Narration phrasing",
-                    value = narrationPacingLabel(appState.narrationChunkChars),
+                    value = narrationPacingLabel(appState.defaultPhrasingChars),
                     icon = Icons.Outlined.Tune,
                     onClick = appState::cycleNarrationChunkSize,
                 )

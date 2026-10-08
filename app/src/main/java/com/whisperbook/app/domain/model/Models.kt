@@ -244,24 +244,38 @@ data class PlaybackNarrationReload(
 data class AppSettings(
     val onboardingComplete: Boolean = false,
     val installedLanguagePackCodes: Set<String> = setOf(NarrationLanguage.ENGLISH.code),
-    val narrationChunkChars: Int = NarrationTextChunker.TARGET_CHARS,
-    val speakingSpeed: Float = 1f,
+    val defaultPhrasingChars: Int = NarrationTextChunker.TARGET_CHARS,
+    /** Seeds new books; baked into audio through voice assignments. */
+    val defaultVoicePace: Float = VoicePace.DEFAULT,
+    /** Player time-stretch only; never affects generated audio. */
+    val playbackSpeed: Float = PlaybackSpeed.DEFAULT,
+    /** Missing key = built-in language default; null value = Automatic (model pauses). */
+    val pauseDefaults: Map<String, PauseProfile?> =
+        NarrationLanguage.entries.associate { it.code to it.defaultPauses },
     val sleepTimerMinutes: Int = 30,
     val keepScreenAwake: Boolean = false,
     val largerText: Boolean = false,
     val autoScroll: Boolean = true,
     val audioCacheLimitBytes: Long = 2L * 1024 * 1024 * 1024,
-)
+) {
+    fun pausesFor(languageCode: String): PauseProfile? =
+        if (pauseDefaults.containsKey(languageCode)) {
+            pauseDefaults[languageCode]?.normalized()
+        } else {
+            NarrationLanguage.fromCode(languageCode)?.defaultPauses
+        }
+}
 
 /** Languages which Whisperbook exposes from the shared embedded Supertonic 3 model. */
 enum class NarrationLanguage(
     val code: String,
     val displayName: String,
     val nativeName: String,
+    val defaultPauses: PauseProfile,
 ) {
-    ENGLISH("en", "English", "English"),
-    FRENCH("fr", "French", "Français"),
-    ARABIC("ar", "Arabic", "العربية"),
+    ENGLISH("en", "English", "English", PauseProfile(200, 450)),
+    FRENCH("fr", "French", "Français", PauseProfile(220, 500)),
+    ARABIC("ar", "Arabic", "العربية", PauseProfile(250, 550)),
     ;
 
     companion object {

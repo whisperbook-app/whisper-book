@@ -37,14 +37,14 @@ data class PreparationDependencies(
     val modelVersion: String = SherpaKittenTtsEngine.MODEL_VERSION,
     val expectedSampleRate: Int = SherpaKittenTtsEngine.EXPECTED_SAMPLE_RATE,
     val narratorVoiceId: String = "bella",
-    val speakingSpeed: Float = 1f,
+    val defaultVoicePace: Float = 1f,
     val awaitNarrationProfiles: suspend () -> Unit = {},
 ) {
     init {
         require(modelVersion.isNotBlank())
         require(expectedSampleRate > 0)
         require(narratorVoiceId.isNotBlank())
-        require(speakingSpeed.isFinite() && speakingSpeed > 0f)
+        require(defaultVoicePace.isFinite() && defaultVoicePace > 0f)
     }
 }
 

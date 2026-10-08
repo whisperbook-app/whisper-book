@@ -841,7 +841,7 @@ internal class PreparationStageRunner(
                         passage = openingPassage,
                         voices = voices,
                         languageCode = languageCode,
-                        maxChars = settings.narrationChunkChars,
+                        maxChars = settings.defaultPhrasingChars,
                     ).first()
                     val openingBatch = ChapterAudioBatch(
                         chapterId = chapterBatch.chapterId,
@@ -1164,9 +1164,9 @@ internal class PreparationStageRunner(
                         characterId = character.character.id,
                         voiceId = voice.id,
                         modelVersion = dependencies.modelVersion,
-                        speed = existing?.speed ?: settings.speakingSpeed
+                        speed = existing?.speed ?: settings.defaultVoicePace
                             .takeIf { it.isFinite() && it in 0.5f..2f }
-                            ?: dependencies.speakingSpeed,
+                            ?: dependencies.defaultVoicePace,
                     ).toEntity(),
                 )
             }

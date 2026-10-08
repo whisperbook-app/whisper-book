@@ -13,6 +13,7 @@ import com.whisperbook.app.domain.model.Book
 import com.whisperbook.app.domain.model.Chapter
 import com.whisperbook.app.domain.model.ChapterPlanEntry
 import com.whisperbook.app.domain.model.CharacterVoiceAssignment
+import com.whisperbook.app.domain.model.PlaybackSpeed
 import com.whisperbook.app.domain.model.PlaybackCursor
 import com.whisperbook.app.domain.model.PlaybackPreparationProgress
 import com.whisperbook.app.domain.model.PreparationStage
@@ -829,7 +830,7 @@ class WhisperbookViewModel(
                     languageCode,
                 ),
                 voice = voice,
-                speed = snapshot.settings.speakingSpeed,
+                speed = snapshot.settings.defaultVoicePace,
                 languageCode = languageCode,
             ).getOrThrow()
             "Played ${voice.displayName} for ${character.displayName}."
@@ -857,7 +858,7 @@ class WhisperbookViewModel(
             services.voicePreviewPlayer.play(
                 text = voicePreviewText(characterName, language.code),
                 voice = voice,
-                speed = snapshot.settings.speakingSpeed,
+                speed = snapshot.settings.defaultVoicePace,
                 languageCode = language.code,
             ).getOrThrow()
             "Played ${voice.displayName} preview."
@@ -924,21 +925,21 @@ class WhisperbookViewModel(
     }
 
     fun cycleSpeed() {
-        val current = uiState.value.settings.speakingSpeed
-        val speeds = listOf(0.8f, 1f, 1.2f, 1.5f, 2f)
+        val current = uiState.value.settings.playbackSpeed
+        val speeds = PlaybackSpeed.VALUES
         val index = speeds.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }.coerceAtLeast(0)
-        setSpeakingSpeed(speeds[(index + 1) % speeds.size])
+        setPlaybackSpeed(speeds[(index + 1) % speeds.size])
     }
 
-    fun setSpeakingSpeed(speed: Float) = launchOperation {
-        val normalized = speed.coerceIn(0.5f, 2f)
-        services.settingsRepository.update { it.copy(speakingSpeed = normalized) }
+    fun setPlaybackSpeed(speed: Float) = launchOperation {
+        val normalized = PlaybackSpeed.normalize(speed)
+        services.settingsRepository.update { it.copy(playbackSpeed = normalized) }
         services.playbackGateway.setSpeed(normalized)
         null
     }
 
     fun cycleNarrationChunkSize() {
-        val current = uiState.value.settings.narrationChunkChars
+        val current = uiState.value.settings.defaultPhrasingChars
         val sizes = NarrationTextChunker.CONFIGURABLE_SIZES
         setNarrationChunkSize(sizes.firstOrNull { it > current } ?: sizes.first())
     }
@@ -949,7 +950,7 @@ class WhisperbookViewModel(
     ) {
         val normalized = NarrationTextChunker.normalizeMaxChars(maxChars)
         val snapshot = uiState.value
-        services.settingsRepository.update { it.copy(narrationChunkChars = normalized) }
+        services.settingsRepository.update { it.copy(defaultPhrasingChars = normalized) }
         snapshot.selectedBook?.let { book ->
             services.playbackGateway.pause()
             services.playbackGateway.invalidateQueuedChapters(
@@ -1018,7 +1019,7 @@ class WhisperbookViewModel(
                 -> currentChapter
             }
             val fromChapterOrdinal = requestChapter.ordinal
-            val speed = snapshot.settings.speakingSpeed
+            val speed = snapshot.settings.defaultVoicePace
             services.applyVoiceRegeneration(
                 VoiceRegenerationRequest(
                     bookId = book.id,

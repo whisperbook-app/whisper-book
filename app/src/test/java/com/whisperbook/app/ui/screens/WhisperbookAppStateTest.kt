@@ -605,7 +605,7 @@ class WhisperbookAppStateTest {
             WhisperbookUiSnapshot(
                 chapters = listOf(chapter),
                 selectedChapter = chapter,
-                settings = AppSettings(narrationChunkChars = 80),
+                settings = AppSettings(defaultPhrasingChars = 80),
             ),
         )
 
@@ -650,7 +650,7 @@ class WhisperbookAppStateTest {
             WhisperbookUiSnapshot(
                 chapters = listOf(chapter),
                 selectedChapter = chapter,
-                settings = AppSettings(narrationChunkChars = 80),
+                settings = AppSettings(defaultPhrasingChars = 80),
             ),
         )
         val smallChunkCount = state.passages.size
@@ -661,7 +661,7 @@ class WhisperbookAppStateTest {
             WhisperbookUiSnapshot(
                 chapters = listOf(chapter),
                 selectedChapter = chapter,
-                settings = AppSettings(narrationChunkChars = 240),
+                settings = AppSettings(defaultPhrasingChars = 240),
             ),
         )
 

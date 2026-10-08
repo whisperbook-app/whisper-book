@@ -906,7 +906,7 @@ class WhisperbookViewModelTest {
             viewModel.cycleNarrationChunkSize()
             advanceUntilIdle()
 
-            assertEquals(240, services.settings.value.narrationChunkChars)
+            assertEquals(240, services.settings.value.defaultPhrasingChars)
             assertEquals(
                 listOf("pause", "invalidate-queue:book-a:chapter-a", "regenerate:book-a:0"),
                 services.events.takeLast(3),
