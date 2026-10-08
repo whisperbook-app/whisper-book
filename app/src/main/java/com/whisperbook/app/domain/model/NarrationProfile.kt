@@ -30,6 +30,16 @@ data class NarrationProfile(
     val pauses: PauseProfile?,
 )
 
+data class BookVoiceDefaults(
+    val voicePace: Float = VoicePace.DEFAULT,
+    val phrasingChars: Int = 160,
+    val pauses: PauseProfile? = null,
+)
+
+/** Clause and sentence columns are stored as a pair; anything but two values means Automatic. */
+fun pausesFromColumns(clauseMs: Int?, sentenceMs: Int?): PauseProfile? =
+    if (clauseMs != null && sentenceMs != null) PauseProfile(clauseMs, sentenceMs).normalized() else null
+
 object VoicePace {
     val VALUES = listOf(0.8f, 0.9f, 1.0f, 1.1f, 1.2f)
     const val DEFAULT = 1.0f

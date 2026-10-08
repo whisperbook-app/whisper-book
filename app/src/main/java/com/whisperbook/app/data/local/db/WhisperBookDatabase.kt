@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PreparationJobEntity::class,
         PlaybackCheckpointEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class WhisperBookDatabase : RoomDatabase() {
@@ -53,6 +53,7 @@ abstract class WhisperBookDatabase : RoomDatabase() {
                     MIGRATION_5_6,
                     MIGRATION_6_7,
                     MIGRATION_7_8,
+                    MIGRATION_8_9,
                 )
                 .build()
 
@@ -271,6 +272,16 @@ abstract class WhisperBookDatabase : RoomDatabase() {
                 database.execSQL(
                     "UPDATE `preparation_jobs` SET `chapter_plan_confirmed` = 1",
                 )
+            }
+        }
+
+        val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Existing books keep Automatic pauses (NULL): their audio and cache keys stay valid.
+                database.execSQL("ALTER TABLE `books` ADD COLUMN `voice_pace` REAL NOT NULL DEFAULT 1.0")
+                database.execSQL("ALTER TABLE `books` ADD COLUMN `phrasing_chars` INTEGER NOT NULL DEFAULT 160")
+                database.execSQL("ALTER TABLE `books` ADD COLUMN `clause_pause_ms` INTEGER DEFAULT NULL")
+                database.execSQL("ALTER TABLE `books` ADD COLUMN `sentence_pause_ms` INTEGER DEFAULT NULL")
             }
         }
 

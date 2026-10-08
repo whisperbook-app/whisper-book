@@ -10,6 +10,7 @@ import com.whisperbook.app.domain.model.BookMp3ExportProgress
 import com.whisperbook.app.domain.model.BookMp3ExportStage
 import com.whisperbook.app.domain.model.NarrationLanguage
 import com.whisperbook.app.domain.model.Book
+import com.whisperbook.app.domain.model.BookVoiceDefaults
 import com.whisperbook.app.domain.model.Chapter
 import com.whisperbook.app.domain.model.ChapterPlanEntry
 import com.whisperbook.app.domain.model.CharacterVoiceAssignment
@@ -471,9 +472,17 @@ class WhisperbookViewModel(
     fun playNextChapter() = playAdjacentChapter(1)
 
     fun importBook(uri: Uri) = launchOperation("Importing your book", "book_import") {
+        val languageCode = NarrationLanguage.ENGLISH.code
         val bookId = services.libraryRepository.importBook(
             uri,
-            NarrationLanguage.ENGLISH.code,
+            languageCode,
+            voiceDefaults = uiState.value.settings.let { settings ->
+                BookVoiceDefaults(
+                    voicePace = settings.defaultVoicePace,
+                    phrasingChars = settings.defaultPhrasingChars,
+                    pauses = settings.pausesFor(languageCode),
+                )
+            },
         ).getOrThrow()
         selectedChapterIdsByBook.remove(bookId)
         reduce(WhisperbookMutation.BookSelected(bookId, null))

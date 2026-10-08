@@ -50,6 +50,14 @@ data class BookEntity(
     val narrationSetupConfirmed: Boolean = true,
     @ColumnInfo(name = "story_review_confirmed", defaultValue = "1")
     val storyReviewConfirmed: Boolean = true,
+    @ColumnInfo(name = "voice_pace", defaultValue = "1.0")
+    val voicePace: Float = 1f,
+    @ColumnInfo(name = "phrasing_chars", defaultValue = "160")
+    val phrasingChars: Int = 160,
+    @ColumnInfo(name = "clause_pause_ms", defaultValue = "NULL")
+    val clausePauseMs: Int? = null,
+    @ColumnInfo(name = "sentence_pause_ms", defaultValue = "NULL")
+    val sentencePauseMs: Int? = null,
 )
 
 @Entity(

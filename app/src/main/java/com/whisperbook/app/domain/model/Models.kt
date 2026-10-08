@@ -27,7 +27,14 @@ data class Book(
     val narrationSetupConfirmed: Boolean = true,
     /** False only between whole-book attribution and the listener's story review. */
     val storyReviewConfirmed: Boolean = true,
-)
+    val voicePace: Float = VoicePace.DEFAULT,
+    val phrasingChars: Int = NarrationTextChunker.TARGET_CHARS,
+    /** Null = Automatic pauses. */
+    val pauses: PauseProfile? = null,
+) {
+    val narrationProfile: NarrationProfile
+        get() = NarrationProfile(narrationLanguageCode, preferredNarratorVoiceId, voicePace, phrasingChars, pauses)
+}
 
 enum class BookFormat { PDF, EPUB }
 

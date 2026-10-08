@@ -17,7 +17,11 @@ import com.whisperbook.app.domain.model.PlaybackCursor
 import com.whisperbook.app.domain.model.PreparationStage
 import com.whisperbook.app.domain.model.PreparationRunState
 import com.whisperbook.app.domain.model.PreparationState
+import com.whisperbook.app.domain.NarrationTextChunker
+import com.whisperbook.app.domain.model.NarrationProfile
 import com.whisperbook.app.domain.model.StoryCharacter
+import com.whisperbook.app.domain.model.VoicePace
+import com.whisperbook.app.domain.model.pausesFromColumns
 
 fun BookAggregate.toDomain(): Book {
     val preparation = preparationJobs.firstOrNull()?.toDomain()
@@ -46,8 +50,19 @@ fun BookAggregate.toDomain(): Book {
         preferredNarratorVoiceId = book.preferredNarratorVoiceId,
         narrationSetupConfirmed = book.narrationSetupConfirmed,
         storyReviewConfirmed = book.storyReviewConfirmed,
+        voicePace = VoicePace.snap(book.voicePace),
+        phrasingChars = NarrationTextChunker.normalizeMaxChars(book.phrasingChars),
+        pauses = pausesFromColumns(book.clausePauseMs, book.sentencePauseMs),
     )
 }
+
+fun BookEntity.toNarrationProfile(): NarrationProfile = NarrationProfile(
+    languageCode = narrationLanguageCode,
+    narratorVoiceId = preferredNarratorVoiceId,
+    voicePace = VoicePace.snap(voicePace),
+    phrasingChars = NarrationTextChunker.normalizeMaxChars(phrasingChars),
+    pauses = pausesFromColumns(clausePauseMs, sentencePauseMs),
+)
 
 fun Book.toEntity(sourceSha256: String? = null): BookEntity = BookEntity(
     id = id,
@@ -68,6 +83,10 @@ fun Book.toEntity(sourceSha256: String? = null): BookEntity = BookEntity(
     preferredNarratorVoiceId = preferredNarratorVoiceId,
     narrationSetupConfirmed = narrationSetupConfirmed,
     storyReviewConfirmed = storyReviewConfirmed,
+    voicePace = voicePace,
+    phrasingChars = phrasingChars,
+    clausePauseMs = pauses?.clauseMs,
+    sentencePauseMs = pauses?.sentenceMs,
 )
 
 fun PreparationJobEntity.toDomain(): PreparationState = PreparationState(

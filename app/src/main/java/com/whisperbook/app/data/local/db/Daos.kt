@@ -111,6 +111,24 @@ interface BookDao {
     @Query(
         """
         UPDATE books
+        SET voice_pace = :voicePace,
+            phrasing_chars = :phrasingChars,
+            clause_pause_ms = :clausePauseMs,
+            sentence_pause_ms = :sentencePauseMs
+        WHERE id = :bookId AND story_review_confirmed = 0
+        """,
+    )
+    suspend fun updateVoiceSettings(
+        bookId: String,
+        voicePace: Float,
+        phrasingChars: Int,
+        clausePauseMs: Int?,
+        sentencePauseMs: Int?,
+    ): Int
+
+    @Query(
+        """
+        UPDATE books
         SET narration_profile_revision = narration_profile_revision + 1
         WHERE id = :bookId
         """,
