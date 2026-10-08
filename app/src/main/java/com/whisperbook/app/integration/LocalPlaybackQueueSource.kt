@@ -155,7 +155,7 @@ class LocalPlaybackQueueSource(
                 modelVersion = resolvedVoice.assignment.modelVersion,
                 sampleRate = expectedSampleRate,
                 languageCode = book.narrationLanguageCode,
-                maxChars = settings.narrationChunkChars,
+                maxChars = settings.defaultPhrasingChars,
             ).map { unit ->
                 ResolvedPassage(
                     queued = QueuedPassage(

@@ -14,6 +14,9 @@ import com.whisperbook.app.domain.SettingsRepository
 import com.whisperbook.app.domain.NarrationTextChunker
 import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.NarrationLanguage
+import com.whisperbook.app.domain.model.PauseProfile
+import com.whisperbook.app.domain.model.PlaybackSpeed
+import com.whisperbook.app.domain.model.VoicePace
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -54,6 +57,12 @@ internal object SettingsPreferencesCodec {
     private val installedLanguagePackCodes = stringSetPreferencesKey("installed_language_pack_codes")
     private val narrationChunkChars = intPreferencesKey("narration_chunk_chars")
     private val speakingSpeed = floatPreferencesKey("speaking_speed")
+    private val defaultVoicePace = floatPreferencesKey("default_voice_pace")
+    private val playbackSpeed = floatPreferencesKey("playback_speed")
+    private val defaultPhrasingChars = intPreferencesKey("default_phrasing_chars")
+    private fun pauseAutomaticKey(code: String) = booleanPreferencesKey("pause_automatic_$code")
+    private fun clausePauseKey(code: String) = intPreferencesKey("pause_clause_ms_$code")
+    private fun sentencePauseKey(code: String) = intPreferencesKey("pause_sentence_ms_$code")
     private val sleepTimerMinutes = intPreferencesKey("sleep_timer_minutes")
     private val keepScreenAwake = booleanPreferencesKey("keep_screen_awake")
     private val largerText = booleanPreferencesKey("larger_text")
@@ -68,10 +77,24 @@ internal object SettingsPreferencesCodec {
         return AppSettings(
             onboardingComplete = preferences[onboardingComplete] ?: defaults.onboardingComplete,
             installedLanguagePackCodes = installedPacks,
-            narrationChunkChars = NarrationTextChunker.normalizeMaxChars(
-                preferences[narrationChunkChars] ?: defaults.narrationChunkChars,
+            defaultPhrasingChars = NarrationTextChunker.normalizeMaxChars(
+                preferences[defaultPhrasingChars] ?: preferences[narrationChunkChars] ?: defaults.defaultPhrasingChars,
             ),
-            speakingSpeed = normalizeSpeakingSpeed(preferences[speakingSpeed] ?: defaults.speakingSpeed),
+            defaultVoicePace = VoicePace.snap(
+                preferences[defaultVoicePace] ?: preferences[speakingSpeed] ?: defaults.defaultVoicePace,
+            ),
+            playbackSpeed = PlaybackSpeed.normalize(preferences[playbackSpeed] ?: defaults.playbackSpeed),
+            pauseDefaults = NarrationLanguage.entries.associate { language ->
+                val code = language.code
+                code to if (preferences[pauseAutomaticKey(code)] == true) {
+                    null
+                } else {
+                    PauseProfile(
+                        clauseMs = preferences[clausePauseKey(code)] ?: language.defaultPauses.clauseMs,
+                        sentenceMs = preferences[sentencePauseKey(code)] ?: language.defaultPauses.sentenceMs,
+                    ).normalized()
+                }
+            },
             sleepTimerMinutes = (preferences[sleepTimerMinutes] ?: defaults.sleepTimerMinutes)
                 .coerceIn(MIN_SLEEP_TIMER_MINUTES, MAX_SLEEP_TIMER_MINUTES),
             keepScreenAwake = preferences[keepScreenAwake] ?: defaults.keepScreenAwake,
@@ -86,8 +109,21 @@ internal object SettingsPreferencesCodec {
         preferences[onboardingComplete] = settings.onboardingComplete
         val installedPacks = normalizeInstalledPacks(settings.installedLanguagePackCodes)
         preferences[installedLanguagePackCodes] = installedPacks
-        preferences[narrationChunkChars] = NarrationTextChunker.normalizeMaxChars(settings.narrationChunkChars)
-        preferences[speakingSpeed] = normalizeSpeakingSpeed(settings.speakingSpeed)
+        preferences.remove(narrationChunkChars)
+        preferences.remove(speakingSpeed)
+        preferences[defaultPhrasingChars] = NarrationTextChunker.normalizeMaxChars(settings.defaultPhrasingChars)
+        preferences[defaultVoicePace] = VoicePace.snap(settings.defaultVoicePace)
+        preferences[playbackSpeed] = PlaybackSpeed.normalize(settings.playbackSpeed)
+        NarrationLanguage.entries.forEach { language ->
+            val code = language.code
+            val pauses = if (settings.pauseDefaults.containsKey(code)) settings.pauseDefaults[code] else language.defaultPauses
+            preferences[pauseAutomaticKey(code)] = pauses == null
+            if (pauses != null) {
+                val normalized = pauses.normalized()
+                preferences[clausePauseKey(code)] = normalized.clauseMs
+                preferences[sentencePauseKey(code)] = normalized.sentenceMs
+            }
+        }
         preferences[sleepTimerMinutes] = settings.sleepTimerMinutes
             .coerceIn(MIN_SLEEP_TIMER_MINUTES, MAX_SLEEP_TIMER_MINUTES)
         preferences[keepScreenAwake] = settings.keepScreenAwake
@@ -101,14 +137,9 @@ internal object SettingsPreferencesCodec {
             ?.takeIf { it in NarrationLanguage.supportedCodes }
             ?: NarrationLanguage.ENGLISH.code
 
-    private const val MIN_SPEAKING_SPEED = 0.5f
-    private const val MAX_SPEAKING_SPEED = 2f
     private const val MIN_SLEEP_TIMER_MINUTES = 0
     private const val MAX_SLEEP_TIMER_MINUTES = 24 * 60
     private const val MIN_AUDIO_CACHE_BYTES = 64L * 1024L * 1024L
-
-    private fun normalizeSpeakingSpeed(value: Float): Float =
-        if (value.isFinite()) value.coerceIn(MIN_SPEAKING_SPEED, MAX_SPEAKING_SPEED) else AppSettings().speakingSpeed
 
     private fun normalizeInstalledPacks(codes: Set<String>): Set<String> = codes
         .filterTo(linkedSetOf()) { it in NarrationLanguage.supportedCodes }

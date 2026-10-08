@@ -68,6 +68,6 @@ class LanguagePackSettingsAndroidTest {
         composeRule.onNodeWithText("Share diagnostic log").assertExists()
         composeRule.onNodeWithText("Commit ID").assertExists()
         composeRule.onNodeWithText(BuildConfig.GIT_COMMIT).assertExists()
-        composeRule.runOnIdle { assertEquals(240, appState.narrationChunkChars) }
+        composeRule.runOnIdle { assertEquals(240, appState.defaultPhrasingChars) }
     }
 }

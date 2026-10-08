@@ -517,7 +517,7 @@ class PreparationStageRunnerAndroidTest {
                     modelVersion = TEST_MODEL_VERSION,
                     expectedSampleRate = TEST_SAMPLE_RATE,
                     narratorVoiceId = "bella",
-                    settingsFlow = flowOf(AppSettings(narrationChunkChars = 80)),
+                    settingsFlow = flowOf(AppSettings(defaultPhrasingChars = 80)),
                 ),
                 nowEpochMs = { 456L },
             )
