@@ -5,7 +5,6 @@ import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.AudioSegment
 import com.whisperbook.app.domain.model.Book
 import com.whisperbook.app.domain.model.BookVoiceDefaults
-import com.whisperbook.app.domain.model.PauseProfile
 import com.whisperbook.app.domain.model.BookFormat
 import com.whisperbook.app.domain.model.Chapter
 import com.whisperbook.app.domain.model.ChapterPlanEntry
