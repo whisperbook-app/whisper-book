@@ -61,10 +61,23 @@ These are API 36 emulator captures of the production Compose surfaces using dete
 | Book language | English is ready by default; French and Arabic can be activated per book from Voice Cast while synthesis remains private and on-device |
 | Durable preparation | A staged WorkManager pipeline with persisted progress, restart recovery, chapter-scoped character discovery, opening-audio priority, and sequential prefetch |
 | Local audio | ONNX Runtime inference with NNAPI accelerator routing and automatic CPU retry, 44.1 kHz WAV output, atomic writes, cache validation, retention, and bounded cleanup |
+| Voice settings | Per-book voice pace, phrasing and punctuation pauses with per-language defaults, set during narration setup or story preview and fixed once voices are generated; playback speed is separate |
 | Playback | Media3 foreground service, chapter queueing, automatic continuation, 15-second seek, speed control, sleep timer, and audio-focus handling |
 | Read-along | Active-passage tracking, speaker labels and portraits, live progress, optional auto-scroll, and playback checkpoints |
 | MP3 export | A cancellable, progress-reporting offline export that completes missing narration, reuses finalized audio, and writes one book-level MP3 through Android's document picker |
 | Privacy | No runtime networking permission, no accounts, no analytics, no cloud fallback, and Android backup/transfer disabled |
+
+## Voice pace, phrasing and pauses
+
+These settings shape how a book sounds. You choose them for each book in **Narration setup**, and you can still change them from **Edit** on the story preview. Once you choose **Generate voices** they are fixed for that book, because they are baked into the audio.
+
+- **Voice pace** (0.8x to 1.2x) is how fast the narrator speaks when the audio is generated.
+- **Playback speed** (0.75x to 2.0x, in **Settings → Listening** and on the player) only speeds up or slows down what you hear. It never changes the generated audio, so you can change it at any time.
+- **Phrasing** (Short, Natural or Long) sets how much text the voice reads in one go.
+- **Pauses** add a short silence after commas and after full stops. Each language starts with its own values (comma / full stop): English 200 / 450 ms, French 250 / 500 ms, Arabic 250 / 550 ms. Change the defaults in **Settings → Advanced: pauses**, or override them for one book under **Advanced: pauses** in its voice settings.
+- **Automatic** lets the voice model decide the pauses. Books imported before this feature use Automatic, so their audio stays as it was. Custom pauses make generation slower, because each phrase is spoken separately.
+
+**Settings → New books** sets the voice pace and phrasing that books you import from now on start with. Use **Test** next to the narrator to hear a sentence with a comma and a full stop before you generate.
 
 ## How a book becomes audio
 
