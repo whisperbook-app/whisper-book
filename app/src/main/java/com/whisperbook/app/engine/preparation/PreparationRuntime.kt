@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import com.whisperbook.app.data.local.preferences.whisperBookSettingsDataStore
 import com.whisperbook.app.data.repository.DataStoreSettingsRepository
 import com.whisperbook.app.data.local.db.WhisperBookDatabase
+import com.whisperbook.app.data.local.db.seedLegacyVoiceSettings
 import com.whisperbook.app.domain.LocalTtsEngine
 import com.whisperbook.app.domain.PublicationExtractor
 import com.whisperbook.app.domain.SpeakerAttributor
@@ -93,6 +94,7 @@ object PreparationRuntime {
                 database.bookDao().seedLegacyNarrationProfiles(
                     settingsRepository.legacyNarrationLanguageCode.first(),
                 )
+                database.bookDao().seedLegacyVoiceSettings(settingsRepository.settings.first())
             },
         )
     }

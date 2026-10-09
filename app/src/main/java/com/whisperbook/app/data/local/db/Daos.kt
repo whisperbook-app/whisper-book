@@ -58,6 +58,18 @@ interface BookDao {
     )
     suspend fun seedLegacyNarrationProfiles(languageCode: String): Int
 
+    /** One-time: pre-upgrade books take the user's decoded global phrasing and pace; pauses stay NULL. */
+    @Query(
+        """
+        UPDATE books
+        SET phrasing_chars = :phrasingChars,
+            voice_pace = :voicePace,
+            voice_settings_seeded = 1
+        WHERE voice_settings_seeded = 0
+        """,
+    )
+    suspend fun seedLegacyVoiceSettings(phrasingChars: Int, voicePace: Float): Int
+
     @Query(
         """
         UPDATE books

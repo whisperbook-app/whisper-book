@@ -686,6 +686,38 @@ class WhisperbookViewModelTest {
     }
 
     @Test
+    fun changingVoiceKeepsThePreviousAssignmentSpeed() = runTest(dispatcher) {
+        val services = FakeServices()
+        services.assignments.value = mapOf(
+            "narrator" to CharacterVoiceAssignment("narrator", "bella", "test-model", 1.2f),
+        )
+        assertEquals(1.0f, services.bookById("book-a").voicePace)
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.assignVoice("narrator", "jasper", VoiceRegenerationScope.WHOLE_BOOK)
+            advanceUntilIdle()
+
+            assertEquals(1.2f, services.assignments.value["narrator"]?.speed)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun storedPlaybackSpeedIsAppliedAtStartupWithoutUserAction() = runTest(dispatcher) {
+        val services = FakeServices()
+        services.settings.value = AppSettings(playbackSpeed = 1.5f)
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            assertEquals(listOf("speed:1.5"), services.events.filter { it.startsWith("speed:") })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun unsupportedVoiceCannotBeAttributedToTheSelectedBookLanguage() = runTest(dispatcher) {
         val services = FakeServices(
             availableVoices = listOf(

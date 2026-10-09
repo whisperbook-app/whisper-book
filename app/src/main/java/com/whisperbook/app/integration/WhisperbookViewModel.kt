@@ -350,6 +350,22 @@ class WhisperbookViewModel(
             }
         }
         viewModelScope.launch {
+            // The stored speed must reach the player at startup and after any controller reconnect,
+            // not only when the user cycles it.
+            services.settingsRepository.settings
+                .map { it.playbackSpeed }
+                .distinctUntilChanged()
+                .collect { speed ->
+                    try {
+                        services.playbackGateway.setSpeed(speed)
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (failure: Throwable) {
+                        BetaDiagnostics.error("playback_speed_apply_failed", failure)
+                    }
+                }
+        }
+        viewModelScope.launch {
             selectedChapterHeaders.collect { currentChapters ->
                 val selected = currentStoreState.selectedChapterId
                 if (selected == null || currentChapters.none { it.id == selected }) {
@@ -957,7 +973,6 @@ class WhisperbookViewModel(
     fun setPlaybackSpeed(speed: Float) = launchOperation {
         val normalized = PlaybackSpeed.normalize(speed)
         services.settingsRepository.update { it.copy(playbackSpeed = normalized) }
-        services.playbackGateway.setSpeed(normalized)
         null
     }
 
@@ -1080,7 +1095,7 @@ class WhisperbookViewModel(
                 -> currentChapter
             }
             val fromChapterOrdinal = requestChapter.ordinal
-            val speed = book.voicePace
+            val speed = previous.speed
             services.applyVoiceRegeneration(
                 VoiceRegenerationRequest(
                     bookId = book.id,

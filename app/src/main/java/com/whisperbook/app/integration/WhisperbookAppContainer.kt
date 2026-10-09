@@ -3,6 +3,7 @@ package com.whisperbook.app.integration
 import android.content.Context
 import androidx.room.withTransaction
 import com.whisperbook.app.data.local.db.WhisperBookDatabase
+import com.whisperbook.app.data.local.db.seedLegacyVoiceSettings
 import com.whisperbook.app.data.local.db.deleteForPassageIdsBatched
 import com.whisperbook.app.data.local.db.toChapterEntity
 import com.whisperbook.app.data.local.db.toDomain
@@ -122,6 +123,7 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
                 database.bookDao().seedLegacyNarrationProfiles(
                     settingsRepository.legacyNarrationLanguageCode.first(),
                 )
+                database.bookDao().seedLegacyVoiceSettings(settingsRepository.settings.first())
                 narrationProfilesReady.complete(Unit)
             } catch (failure: Throwable) {
                 narrationProfilesReady.completeExceptionally(failure)
