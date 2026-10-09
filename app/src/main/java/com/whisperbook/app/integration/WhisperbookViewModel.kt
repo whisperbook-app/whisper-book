@@ -1317,19 +1317,19 @@ internal fun voicePreviewText(characterName: String, languageCode: String = "en"
     val narrator = name.equals("Narrator", ignoreCase = true)
     return when (languageCode) {
         "fr" -> if (narrator) {
-            "Il était une fois, chaque histoire commençait par une voix."
+            "Il était une fois, chaque histoire commençait par une voix. Puis la page se tourna."
         } else {
-            "Bonjour, je suis $name. Voici ma voix dans votre histoire."
+            "Bonjour mes chers amis, je suis $name. Voici ma voix dans votre histoire."
         }
         "ar" -> if (narrator) {
-            "كان يا ما كان، كل حكاية تبدأ بصوت."
+            "كان يا ما كان في قديم الزمان، كل حكاية تبدأ بصوت. ثم انقلبت الصفحة."
         } else {
-            "مرحبًا، أنا $name. هكذا سيكون صوتي في حكايتك."
+            "مرحبًا يا صديقي العزيز، أنا $name. هكذا سيكون صوتي في حكايتك."
         }
         else -> if (narrator) {
-            "Once upon a time, every story began with a voice."
+            "Once upon a time, every story began with a voice. Then the page turned."
         } else {
-            "Hello, I am $name. This is how I will sound in your story."
+            "Hello there, my friend, I am $name. This is my voice in your story."
         }
     }
 }

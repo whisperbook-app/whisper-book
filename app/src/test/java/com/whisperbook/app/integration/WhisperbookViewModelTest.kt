@@ -812,7 +812,7 @@ class WhisperbookViewModelTest {
             assertEquals(
                 listOf(
                     "pause",
-                    "preview:jasper:Once upon a time, every story began with a voice.:1.0",
+                    "preview:jasper:Once upon a time, every story began with a voice. Then the page turned.:1.0",
                 ),
                 services.events.takeLast(2),
             )
@@ -832,7 +832,7 @@ class WhisperbookViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                "preview:jasper:Once upon a time, every story began with a voice.:1.0",
+                "preview:jasper:Once upon a time, every story began with a voice. Then the page turned.:1.0",
                 services.events.last(),
             )
             assertEquals("bella", services.assignments.value["narrator"]?.voiceId)
