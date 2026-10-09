@@ -38,7 +38,7 @@ The selected direction is the blue **Woodland Paper Theatre** system. The visual
   - **Story Preview**: a summary line above **Generate voices** with an **Edit** action that opens `VoiceConfigSheet`, a `ModalBottomSheet` hosting the same panel with the language read-only.
   - **Book Details**: the same panel, locked and read-only, with "Set when voices were generated". Pace, phrasing and pauses lock once `storyReviewConfirmed` is true.
 - Settings is grouped into **Listening** (Playback speed, Sleep timer, Keep screen awake), **New books** (Default voice pace, Default phrasing) and **Advanced: pauses** (one row per language with the two sliders, Automatic and reset). Playback speed changes only the player; voice pace is baked into new audio.
-- Screens keep their content clear of the floating background-status card with `BackgroundStatusReservedHeight` (96 dp bottom padding supplied through `contentPadding`), so the confirm and **Generate voices** actions stay reachable while the card is visible.
+- Screens keep their content clear of the floating background-status card: the shell measures the card (`onSizeChanged`) and passes its height plus its offset as bottom `contentPadding`, so the confirm and **Generate voices** actions stay reachable while the card is visible, even when it is expanded or the text is large.
 - The voice-cast screen must expose automatic assignments without implying perfect detection; every assignment is editable.
 - The player streams chapter audio from locally generated/cached segments and preloads the next segment.
 - The current-chapter screen follows the same segment timeline as audio playback and scrolls the active passage into view.

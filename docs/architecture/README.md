@@ -107,7 +107,7 @@ Everything that changes a book's generated waveform or chunk boundaries lives on
 5. The engine inserts `round(pauseMs / pace)` ms of zero PCM16 between phrases, and pads the chunk end according to its final punctuation, so gaps between chunks do not shrink.
 6. It returns one `SynthesisResult` per chunk (with `phraseTimings`, not yet stored), so the WAV writer, segment store, cache and playback are unchanged.
 
-Explicit pauses cost one model call per phrase. Diagnostics record `phrase_pause_chunk` events with `pause_mode`, `phrase_count` and `audio_ms` to measure the slowdown on a device.
+Explicit pauses cost one model call per phrase. To measure the slowdown on a device, `BetaDiagnostics.recordPauseChunk` keeps batched counters per `pause_mode` (`automatic` and `explicit`): chunks, phrases, elapsed ms and audio ms. They are flushed as `phrase_pause_batch` events alongside the synthesis summary. A chunk whose phrases all come back silent falls back to one Automatic synthesis.
 
 ### Playback and read-along
 
