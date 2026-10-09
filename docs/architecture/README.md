@@ -98,7 +98,7 @@ Everything that changes a book's generated waveform or chunk boundaries lives on
 
 ### Synthesis path with pauses
 
-`book profile` → `NarrationSynthesisPlanner.plan(passageId, text, voice, speed, profile, modelVersion, sampleRate)` → `PhrasePauseTtsEngine` → `AppPrivateAudioSegmentStore`.
+`Book.narrationProfile` → `NarrationSynthesisPlanner.plan(passageId, text, voice, speed, profile, modelVersion, sampleRate)` → `PhrasePauseTtsEngine` → `AppPrivateAudioSegmentStore`.
 
 1. The planner chunks the passage with `profile.phrasingChars`, cleans the spoken copy, and builds one `SynthesisRequest` per chunk carrying `languageCode` and `pauses`. `speed` stays explicit because it comes from the per-character assignment. The worker and `LocalPlaybackQueueSource` both call it, so they agree on chunk boundaries and cache keys.
 2. `PhrasePauseTtsEngine` wraps the process-scoped engine once in `WhisperbookAppContainer`; the worker, playback queue and preview player all receive the wrapper. With `pauses == null` the request goes to the delegate unchanged.

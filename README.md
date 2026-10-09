@@ -75,9 +75,9 @@ These settings shape how a book sounds. You choose them for each book in **Narra
 - **Playback speed** (0.75x to 2.0x, in **Settings → Listening** and on the player) only speeds up or slows down what you hear. It never changes the generated audio, so you can change it at any time.
 - **Phrasing** (Short, Natural or Long) sets how much text the voice reads in one go.
 - **Pauses** add a short silence after commas and after full stops. Each language starts with its own values (comma / full stop): English 200 / 450 ms, French 250 / 500 ms, Arabic 250 / 550 ms. Change the defaults in **Settings → Advanced: pauses**, or override them for one book under **Advanced: pauses** in its voice settings.
-- **Automatic** lets the voice model decide the pauses. Books imported before this feature use Automatic, so their audio stays as it was. Custom pauses make generation slower, because each phrase is spoken separately.
+- **Automatic** lets the voice model decide the pauses. New books start with their language's pauses; you can switch a book to Automatic. Books imported before this feature keep their phrasing and pace, and their pauses stay Automatic. Custom pauses make generation slower, because each phrase is spoken separately.
 
-**Settings → New books** sets the voice pace and phrasing that books you import from now on start with. Use **Test** next to the narrator to hear a sentence with a comma and a full stop before you generate.
+**Settings → New books** sets the voice pace and phrasing that books you import from now on start with. **Test** appears in Narration setup and in the story preview sheet. It plays a sentence in which both the comma pause and the full-stop pause can be heard, so you can judge them before you generate.
 
 ## How a book becomes audio
 
