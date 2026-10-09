@@ -33,7 +33,7 @@ The selected direction is the blue **Woodland Paper Theatre** system. The visual
 - Processing stages: chapter extraction, dialogue/character detection, story review, voice assignment, and audio preparation.
 - Journey: Import → Parsing → Chapter review → Narration setup → Processing (reading the story) → Story preview → Generate voices → Processing → Now playing.
 - The story preview reuses the read-along passage cards without playback controls; it has no approved screen asset yet.
-- `VoiceConfigPanel` (`ui/screens/VoiceConfigPanel.kt`) is the stateless panel for narrator, voice pace, phrasing and an Advanced pauses row (clause and sentence sliders via `PauseSliderPair`, **Automatic (model)**, **Use <language> defaults**) plus a Test button. It appears in three places:
+- `VoiceConfigPanel` (`ui/screens/VoiceConfigPanel.kt`) is the stateless panel for narrator, voice pace, phrasing and an Advanced pauses row (clause and sentence sliders via `PauseSliderPair`, **Automatic (model)**, **Use `<language>` defaults**) plus a Test button. It appears in three places:
   - **Narration Setup**: under Language, replacing the old Narrator panel. Edits save straight to the book.
   - **Story Preview**: a summary line above **Generate voices** with an **Edit** action that opens `VoiceConfigSheet`, a `ModalBottomSheet` hosting the same panel with the language read-only.
   - **Book Details**: the same panel, locked and read-only, with "Set when voices were generated". Pace, phrasing and pauses lock once `storyReviewConfirmed` is true.

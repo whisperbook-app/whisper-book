@@ -30,6 +30,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -192,12 +194,19 @@ fun WhisperbookApp(
                         currentRoute !in overlayHiddenRoutes
                     val showStatusOverlay = (appState.isBusy || showPreparation) &&
                         currentRoute !in overlayHiddenRoutes
+                    var statusCardHeightPx by remember { mutableIntStateOf(0) }
+                    if (!showStatusOverlay && statusCardHeightPx != 0) statusCardHeightPx = 0
+                    val statusDensity = LocalDensity.current
                     WhisperbookNavHost(
                         navController = navController,
                         appState = appState,
-                        // Screens scroll their content above the floating status card.
-                        contentPadding = if (showStatusOverlay) {
-                            PaddingValues(bottom = BackgroundStatusReservedHeight)
+                        // Screens scroll their content above the floating status card (measured height,
+                        // plus its bottom offset and a small gap).
+                        contentPadding = if (showStatusOverlay && statusCardHeightPx > 0) {
+                            PaddingValues(
+                                bottom = with(statusDensity) { statusCardHeightPx.toDp() } +
+                                    StatusCardBottomOffset + StatusCardGap,
+                            )
                         } else {
                             PaddingValues.Zero
                         },
@@ -224,7 +233,8 @@ fun WhisperbookApp(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(horizontal = 16.dp)
-                                .padding(bottom = 10.dp),
+                                .padding(bottom = StatusCardBottomOffset)
+                                .onSizeChanged { statusCardHeightPx = it.height },
                         )
                     }
                 }
@@ -234,8 +244,8 @@ fun WhisperbookApp(
     }
 }
 
-/** Space screens keep clear at the bottom while the floating status card is visible. */
-internal val BackgroundStatusReservedHeight = 96.dp
+private val StatusCardBottomOffset = 10.dp
+private val StatusCardGap = 8.dp
 
 @Composable
 private fun BackgroundWorkStatus(
