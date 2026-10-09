@@ -38,6 +38,15 @@ object BetaDiagnostics {
     private var worstSynthesisRtfMilli = 0L
     private val synthesisBackends = linkedMapOf<String, Int>()
 
+    private class PauseModeCounters {
+        var chunks = 0
+        var phrases = 0L
+        var elapsedMs = 0L
+        var audioMs = 0L
+    }
+
+    private val pauseModes = sortedMapOf<String, PauseModeCounters>()
+
     @Volatile
     private var uiPerformanceSnapshotter: (() -> Unit)? = null
 
@@ -72,6 +81,10 @@ object BetaDiagnostics {
         store?.append("INFO", event, details)
     }
 
+    fun warn(event: String, details: Map<String, Any?> = emptyMap()) {
+        store?.append("WARN", event, details)
+    }
+
     fun performance(event: String, details: Map<String, Any?> = emptyMap()) {
         store?.append("PERFORMANCE", event, details)
     }
@@ -97,8 +110,37 @@ object BetaDiagnostics {
         if (synthesisCount >= SYNTHESIS_BATCH_SIZE) flushSynthesisSummary()
     }
 
+    /** Counts one synthesized chunk under [pauseMode] (`automatic` or `explicit`); flushed with the synthesis batch. */
+    @Synchronized
+    fun recordPauseChunk(pauseMode: String, phrases: Int, elapsedMs: Long, audioMs: Long) {
+        val counters = pauseModes.getOrPut(pauseMode) { PauseModeCounters() }
+        counters.chunks += 1
+        counters.phrases += phrases.coerceAtLeast(0)
+        counters.elapsedMs += elapsedMs.coerceAtLeast(0L)
+        counters.audioMs += audioMs.coerceAtLeast(0L)
+        if (pauseModes.values.sumOf { it.chunks } >= SYNTHESIS_BATCH_SIZE) flushPauseSummary()
+    }
+
+    @Synchronized
+    fun flushPauseSummary() {
+        pauseModes.forEach { (mode, counters) ->
+            performance(
+                "phrase_pause_batch",
+                mapOf(
+                    "pause_mode" to mode,
+                    "chunks" to counters.chunks,
+                    "phrases" to counters.phrases,
+                    "elapsed_ms" to counters.elapsedMs,
+                    "audio_ms" to counters.audioMs,
+                ),
+            )
+        }
+        pauseModes.clear()
+    }
+
     @Synchronized
     fun flushSynthesisSummary() {
+        flushPauseSummary()
         if (synthesisCount == 0) return
         performance(
             "tts_synthesis_batch",

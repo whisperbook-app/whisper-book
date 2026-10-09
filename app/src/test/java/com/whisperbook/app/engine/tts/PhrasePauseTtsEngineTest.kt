@@ -14,12 +14,14 @@ import org.junit.Test
 class PhrasePauseTtsEngineTest {
     private class FakeEngine(private val silentTexts: Set<String> = emptySet(), private val failOn: String? = null) : LocalTtsEngine {
         val calls = mutableListOf<String>()
+        val requests = mutableListOf<SynthesisRequest>()
         var passthroughResult: SynthesisResult? = null
         override suspend fun warmUp() = Result.success(Unit)
         override suspend fun voices() = emptyList<VoiceDescriptor>()
         override fun close() = Unit
         override suspend fun synthesize(request: SynthesisRequest): Result<SynthesisResult> {
             calls += request.text
+            requests += request
             if (request.text == failOn) return Result.failure(IllegalStateException("boom"))
             val tone = if (request.text in silentTexts) 0 else request.text.length
             val pcm = ShortArray(30) + ShortArray(tone) { 8_000 } + ShortArray(30)
@@ -104,5 +106,45 @@ class PhrasePauseTtsEngineTest {
         val result = PhrasePauseTtsEngine(fake)
             .synthesize(request("The night was cold, and the wind howled. She waited by the door.", PauseProfile(200, 400)))
         assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun `a chunk where every phrase is silent falls back to the automatic result`() = runTest {
+        val fake = FakeEngine(silentTexts = setOf("* * *"))
+        val result = PhrasePauseTtsEngine(fake).synthesize(request("* * *", PauseProfile(200, 400))).getOrThrow()
+        val automatic = FakeEngine(silentTexts = setOf("* * *"))
+            .synthesize(request("* * *", null)).getOrThrow()
+        assertEquals(automatic.pcm16.size, result.pcm16.size)
+        assertEquals(automatic.durationMs, result.durationMs)
+        assertEquals(listOf("* * *", "* * *"), fake.calls)
+        assertTrue(fake.requests.all { it.pauses == null })
+    }
+
+    @Test
+    fun `a trailing tiny phrase merges into the previous one`() = runTest {
+        val fake = FakeEngine()
+        PhrasePauseTtsEngine(fake)
+            .synthesize(request("The night was cold and dark. He left.", PauseProfile(200, 400))).getOrThrow()
+        assertEquals(listOf("The night was cold and dark. He left."), fake.calls)
+    }
+
+    @Test
+    fun `a clause ending pads the chunk and an unpunctuated ending does not`() = runTest {
+        val clause = PhrasePauseTtsEngine(FakeEngine())
+            .synthesize(request("The night was cold and dark,", PauseProfile(200, 400))).getOrThrow()
+        val plain = PhrasePauseTtsEngine(FakeEngine())
+            .synthesize(request("The night was cold and dark", PauseProfile(200, 400))).getOrThrow()
+        assertEquals(200, clause.pcm16.size - plain.pcm16.size)
+        assertEquals(voiced("The night was cold and dark"), plain.pcm16.size)
+    }
+
+    @Test
+    fun `the delegate always receives automatic pauses`() = runTest {
+        val fake = FakeEngine()
+        PhrasePauseTtsEngine(fake)
+            .synthesize(request("The night was cold, and the wind howled. She waited by the door.", PauseProfile(200, 400)))
+            .getOrThrow()
+        assertTrue(fake.requests.isNotEmpty())
+        assertTrue(fake.requests.all { it.pauses == null })
     }
 }

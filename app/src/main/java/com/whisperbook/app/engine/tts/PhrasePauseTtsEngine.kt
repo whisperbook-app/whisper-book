@@ -57,9 +57,12 @@ class PhrasePauseTtsEngine(private val delegate: LocalTtsEngine) : LocalTtsEngin
     override fun close() = delegate.close()
 
     override suspend fun synthesize(request: SynthesisRequest): Result<SynthesisResult> {
-        val pauses = request.pauses?.normalized() ?: return delegate.synthesize(request)
+        val startedNs = System.nanoTime()
+        val pauses = request.pauses?.normalized() ?: return delegate.synthesize(request).also { result ->
+            result.getOrNull()?.let { record("automatic", 1, startedNs, it.durationMs) }
+        }
         return try {
-            Result.success(synthesizeWithPauses(request, pauses))
+            Result.success(synthesizeWithPauses(request, pauses, startedNs))
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
@@ -67,7 +70,11 @@ class PhrasePauseTtsEngine(private val delegate: LocalTtsEngine) : LocalTtsEngin
         }
     }
 
-    private suspend fun synthesizeWithPauses(request: SynthesisRequest, pauses: PauseProfile): SynthesisResult {
+    private fun record(mode: String, phrases: Int, startedNs: Long, audioMs: Long) {
+        BetaDiagnostics.recordPauseChunk(mode, phrases, (System.nanoTime() - startedNs) / 1_000_000L, audioMs)
+    }
+
+    private suspend fun synthesizeWithPauses(request: SynthesisRequest, pauses: PauseProfile, startedNs: Long): SynthesisResult {
         val phrases = planPhrases(request.text, pauses)
         var sampleRate = -1
         val parts = mutableListOf<ShortArray>()
@@ -100,17 +107,17 @@ class PhrasePauseTtsEngine(private val delegate: LocalTtsEngine) : LocalTtsEngin
             parts += silence
             samples += silence.size
         }
-        check(sampleRate > 0) { "No phrase produced audio" }
+        if (sampleRate < 0 || parts.isEmpty()) {
+            // Nothing audible (for example "* * *"): let the engine speak the chunk its own way.
+            val fallback = delegate.synthesize(request.copy(pauses = null)).getOrThrow()
+            record("automatic", 1, startedNs, fallback.durationMs)
+            return fallback
+        }
         val pcm = ShortArray(samples.toInt())
         var offset = 0
         parts.forEach { part -> part.copyInto(pcm, offset); offset += part.size }
         val audioMs = samples * 1_000 / sampleRate
-        runCatching {
-            BetaDiagnostics.performance(
-                "phrase_pause_chunk",
-                mapOf("pause_mode" to "explicit", "phrase_count" to phrases.size, "audio_ms" to audioMs),
-            )
-        }
+        record("explicit", phrases.size, startedNs, audioMs)
         return SynthesisResult(pcm, sampleRate, audioMs, timings)
     }
 }
