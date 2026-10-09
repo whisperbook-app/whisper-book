@@ -10,7 +10,6 @@ import com.whisperbook.app.domain.LocalTtsEngine
 import com.whisperbook.app.domain.SynthesisRequest
 import com.whisperbook.app.domain.model.AudioSegment
 import com.whisperbook.app.domain.model.AudioSegmentState
-import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.CharacterVoiceAssignment
 import com.whisperbook.app.domain.model.VoiceDescriptor
 import com.whisperbook.app.engine.audio.AppPrivateAudioSegmentStore
@@ -24,9 +23,7 @@ import java.io.File
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
 
 /**
@@ -40,7 +37,6 @@ class LocalPlaybackQueueSource(
     private val voices: List<VoiceDescriptor> = SherpaKittenTtsEngine.KITTEN_VOICES,
     private val modelVersion: String = SherpaKittenTtsEngine.MODEL_VERSION,
     private val expectedSampleRate: Int = SherpaKittenTtsEngine.EXPECTED_SAMPLE_RATE,
-    private val settingsFlow: Flow<AppSettings> = flowOf(AppSettings()),
     private val awaitNarrationProfiles: suspend () -> Unit = {},
 ) : PlaybackQueueSource {
     override suspend fun load(bookId: String, chapterId: String?): Result<PlaybackChapterQueue> =

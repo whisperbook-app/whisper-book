@@ -92,7 +92,6 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
         ttsEngineFactory = LocalTtsEngineFactory { narrationTtsEngine },
         audioSegmentStore = audioSegmentStore,
         characterMetadataCatalog = characterMetadataCatalog,
-        settingsFlow = settingsRepository.settings,
         awaitNarrationProfiles = { narrationProfilesReady.await() },
     )
 
@@ -105,7 +104,6 @@ class WhisperbookAppContainer(context: Context) : WhisperbookServices, Closeable
         database = database,
         audioStore = audioSegmentStore,
         ttsEngineFactory = { narrationTtsEngine },
-        settingsFlow = settingsRepository.settings,
         awaitNarrationProfiles = { narrationProfilesReady.await() },
     )
     override val bookMp3Exporter = FfmpegBookMp3Exporter(

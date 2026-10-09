@@ -15,7 +15,6 @@ import com.whisperbook.app.data.local.db.WhisperBookDatabase
 import com.whisperbook.app.domain.LocalTtsEngine
 import com.whisperbook.app.domain.SynthesisRequest
 import com.whisperbook.app.domain.SynthesisResult
-import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.AudioSegmentState
 import com.whisperbook.app.domain.model.BookFormat
 import com.whisperbook.app.domain.model.CharacterColorRole
@@ -31,7 +30,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -148,7 +146,6 @@ class LocalPlaybackQueueSourceAndroidTest {
                 voices = TEST_VOICES,
                 modelVersion = TEST_MODEL_VERSION,
                 expectedSampleRate = TEST_SAMPLE_RATE,
-                settingsFlow = flowOf(AppSettings()),
             )
 
             assertEquals(CHAPTER_A1, source.load(BOOK_A, CHAPTER_A1).getOrThrow().chapterId)
@@ -167,7 +164,6 @@ class LocalPlaybackQueueSourceAndroidTest {
                 voices = TEST_VOICES,
                 modelVersion = TEST_MODEL_VERSION,
                 expectedSampleRate = TEST_SAMPLE_RATE,
-                settingsFlow = flowOf(AppSettings()),
             )
             val returnedToA = restartedSource.load(BOOK_A, CHAPTER_A1).getOrThrow()
 
@@ -217,7 +213,6 @@ class LocalPlaybackQueueSourceAndroidTest {
                 voices = TEST_VOICES,
                 modelVersion = TEST_MODEL_VERSION,
                 expectedSampleRate = TEST_SAMPLE_RATE,
-                settingsFlow = flowOf(AppSettings(defaultPhrasingChars = 80)),
             )
 
             val queue = source.load(BOOK_A, CHAPTER_A1).getOrThrow()
