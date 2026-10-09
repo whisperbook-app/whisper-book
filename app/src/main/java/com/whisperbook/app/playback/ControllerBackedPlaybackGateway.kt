@@ -50,6 +50,10 @@ class ControllerBackedPlaybackGateway(
     private val appContext = context.applicationContext
     private val continuationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var connectedController: MediaController? = null
+
+    /** Last speed the app asked for; re-applied whenever the controller connects or a queue is set. */
+    @Volatile
+    private var requestedSpeed: Float? = null
     private var chapterPreparationJob: Job? = null
     private var nextChapterJob: Job? = null
     private var prefetchedAfterChapterKey: String? = null
@@ -79,6 +83,7 @@ class ControllerBackedPlaybackGateway(
             {
                 runCatching(controllerFuture::get).getOrNull()?.let { controller ->
                     connectedController = controller
+                    applyRequestedSpeed(controller)
                     controller.addListener(continuationListener)
                 }
             },
@@ -217,7 +222,15 @@ class ControllerBackedPlaybackGateway(
         require(speed.isFinite() && speed in MIN_SPEED..MAX_SPEED) {
             "Playback speed must be between $MIN_SPEED and $MAX_SPEED"
         }
+        requestedSpeed = speed
         withController { controller -> controller.playbackParameters = PlaybackParameters(speed) }
+    }
+
+    private fun applyRequestedSpeed(controller: MediaController) {
+        val speed = requestedSpeed ?: return
+        if (controller.playbackParameters.speed != speed) {
+            controller.playbackParameters = PlaybackParameters(speed)
+        }
     }
 
     override suspend fun setSleepTimer(minutes: Int?) {
@@ -403,6 +416,7 @@ class ControllerBackedPlaybackGateway(
                 val startDuration = PlaybackMediaItems.descriptor(mediaItems[startIndex])?.segmentDurationMs ?: 0L
                 val startPosition = queue.startSegmentPositionMs.coerceIn(0L, startDuration)
                 controller.setMediaItems(mediaItems, startIndex, startPosition)
+                applyRequestedSpeed(controller)
                 controller.prepare()
                 if (autoPlay) controller.play()
                 Log.i(

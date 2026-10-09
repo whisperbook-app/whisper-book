@@ -686,6 +686,38 @@ class WhisperbookViewModelTest {
     }
 
     @Test
+    fun changingVoiceKeepsThePreviousAssignmentSpeed() = runTest(dispatcher) {
+        val services = FakeServices()
+        services.assignments.value = mapOf(
+            "narrator" to CharacterVoiceAssignment("narrator", "bella", "test-model", 1.2f),
+        )
+        assertEquals(1.0f, services.bookById("book-a").voicePace)
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            viewModel.assignVoice("narrator", "jasper", VoiceRegenerationScope.WHOLE_BOOK)
+            advanceUntilIdle()
+
+            assertEquals(1.2f, services.assignments.value["narrator"]?.speed)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun storedPlaybackSpeedIsAppliedAtStartupWithoutUserAction() = runTest(dispatcher) {
+        val services = FakeServices()
+        services.settings.value = AppSettings(playbackSpeed = 1.5f)
+        val viewModel = WhisperbookViewModel(services)
+        viewModel.uiState.test {
+            awaitItem()
+            advanceUntilIdle()
+            assertEquals(listOf("speed:1.5"), services.events.filter { it.startsWith("speed:") })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun unsupportedVoiceCannotBeAttributedToTheSelectedBookLanguage() = runTest(dispatcher) {
         val services = FakeServices(
             availableVoices = listOf(
@@ -780,7 +812,7 @@ class WhisperbookViewModelTest {
             assertEquals(
                 listOf(
                     "pause",
-                    "preview:jasper:Once upon a time, every story began with a voice.:1.0",
+                    "preview:jasper:Once upon a time, every story began with a voice. Then the page turned.:1.0",
                 ),
                 services.events.takeLast(2),
             )
@@ -800,7 +832,7 @@ class WhisperbookViewModelTest {
             advanceUntilIdle()
 
             assertEquals(
-                "preview:jasper:Once upon a time, every story began with a voice.:1.0",
+                "preview:jasper:Once upon a time, every story began with a voice. Then the page turned.:1.0",
                 services.events.last(),
             )
             assertEquals("bella", services.assignments.value["narrator"]?.voiceId)

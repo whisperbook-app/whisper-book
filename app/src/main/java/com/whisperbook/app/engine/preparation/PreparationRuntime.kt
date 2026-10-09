@@ -7,10 +7,10 @@ import androidx.work.WorkerParameters
 import com.whisperbook.app.data.local.preferences.whisperBookSettingsDataStore
 import com.whisperbook.app.data.repository.DataStoreSettingsRepository
 import com.whisperbook.app.data.local.db.WhisperBookDatabase
+import com.whisperbook.app.data.local.db.seedLegacyVoiceSettings
 import com.whisperbook.app.domain.LocalTtsEngine
 import com.whisperbook.app.domain.PublicationExtractor
 import com.whisperbook.app.domain.SpeakerAttributor
-import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.engine.attribution.HeuristicSpeakerAttributor
 import com.whisperbook.app.engine.audio.AppPrivateAudioSegmentStore
 import com.whisperbook.app.engine.document.OfflinePublicationExtractor
@@ -18,8 +18,6 @@ import com.whisperbook.app.engine.metadata.AppPrivateCharacterMetadataCatalog
 import com.whisperbook.app.engine.metadata.CharacterMetadataCatalog
 import com.whisperbook.app.engine.tts.PhrasePauseTtsEngine
 import com.whisperbook.app.engine.tts.SherpaKittenTtsEngine
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 
 fun interface LocalTtsEngineFactory {
@@ -34,18 +32,15 @@ data class PreparationDependencies(
     val ttsEngineFactory: LocalTtsEngineFactory,
     val audioSegmentStore: AppPrivateAudioSegmentStore,
     val characterMetadataCatalog: CharacterMetadataCatalog? = null,
-    val settingsFlow: Flow<AppSettings> = flowOf(AppSettings()),
     val modelVersion: String = SherpaKittenTtsEngine.MODEL_VERSION,
     val expectedSampleRate: Int = SherpaKittenTtsEngine.EXPECTED_SAMPLE_RATE,
     val narratorVoiceId: String = "bella",
-    val defaultVoicePace: Float = 1f,
     val awaitNarrationProfiles: suspend () -> Unit = {},
 ) {
     init {
         require(modelVersion.isNotBlank())
         require(expectedSampleRate > 0)
         require(narratorVoiceId.isNotBlank())
-        require(defaultVoicePace.isFinite() && defaultVoicePace > 0f)
     }
 }
 
@@ -88,11 +83,11 @@ object PreparationRuntime {
             ttsEngineFactory = LocalTtsEngineFactory { PhrasePauseTtsEngine(SherpaKittenTtsEngine(context)) },
             audioSegmentStore = AppPrivateAudioSegmentStore(context),
             characterMetadataCatalog = AppPrivateCharacterMetadataCatalog(context),
-            settingsFlow = settingsRepository.settings,
             awaitNarrationProfiles = {
                 database.bookDao().seedLegacyNarrationProfiles(
                     settingsRepository.legacyNarrationLanguageCode.first(),
                 )
+                database.bookDao().seedLegacyVoiceSettings(settingsRepository.settings.first())
             },
         )
     }

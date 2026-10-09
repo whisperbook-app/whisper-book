@@ -446,7 +446,8 @@ class WhisperBookDatabaseMigrationAndroidTest {
             WhisperBookDatabase.MIGRATION_8_9,
         ).use { database ->
             database.query(
-                "SELECT voice_pace, phrasing_chars, clause_pause_ms, sentence_pause_ms " +
+                "SELECT voice_pace, phrasing_chars, clause_pause_ms, sentence_pause_ms, " +
+                    "voice_settings_seeded " +
                     "FROM books WHERE id = 'old'",
             ).use { c ->
                 assertTrue(c.moveToFirst())
@@ -454,7 +455,27 @@ class WhisperBookDatabaseMigrationAndroidTest {
                 assertEquals(160, c.getInt(1))
                 assertTrue(c.isNull(2))
                 assertTrue(c.isNull(3))
+                assertEquals(0, c.getInt(4))
             }
+        }
+
+        val roomDatabase = WhisperBookDatabase.create(
+            ApplicationProvider.getApplicationContext(),
+            DATABASE_NAME,
+        )
+        try {
+            runBlocking {
+                assertEquals(1, roomDatabase.bookDao().seedLegacyVoiceSettings(240, 1.2f))
+                val seeded = roomDatabase.bookDao().getById("old")!!
+                assertEquals(240, seeded.phrasingChars)
+                assertEquals(1.2f, seeded.voicePace, 0f)
+                assertTrue(seeded.voiceSettingsSeeded)
+                assertEquals(null, seeded.clausePauseMs)
+                assertEquals(0, roomDatabase.bookDao().seedLegacyVoiceSettings(80, 0.8f))
+                assertEquals(240, roomDatabase.bookDao().getById("old")!!.phrasingChars)
+            }
+        } finally {
+            roomDatabase.close()
         }
     }
 

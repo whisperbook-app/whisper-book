@@ -350,6 +350,22 @@ class WhisperbookViewModel(
             }
         }
         viewModelScope.launch {
+            // The stored speed must reach the player at startup and after any controller reconnect,
+            // not only when the user cycles it.
+            services.settingsRepository.settings
+                .map { it.playbackSpeed }
+                .distinctUntilChanged()
+                .collect { speed ->
+                    try {
+                        services.playbackGateway.setSpeed(speed)
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (failure: Throwable) {
+                        BetaDiagnostics.error("playback_speed_apply_failed", failure)
+                    }
+                }
+        }
+        viewModelScope.launch {
             selectedChapterHeaders.collect { currentChapters ->
                 val selected = currentStoreState.selectedChapterId
                 if (selected == null || currentChapters.none { it.id == selected }) {
@@ -957,7 +973,6 @@ class WhisperbookViewModel(
     fun setPlaybackSpeed(speed: Float) = launchOperation {
         val normalized = PlaybackSpeed.normalize(speed)
         services.settingsRepository.update { it.copy(playbackSpeed = normalized) }
-        services.playbackGateway.setSpeed(normalized)
         null
     }
 
@@ -1080,7 +1095,7 @@ class WhisperbookViewModel(
                 -> currentChapter
             }
             val fromChapterOrdinal = requestChapter.ordinal
-            val speed = book.voicePace
+            val speed = previous.speed
             services.applyVoiceRegeneration(
                 VoiceRegenerationRequest(
                     bookId = book.id,
@@ -1302,19 +1317,19 @@ internal fun voicePreviewText(characterName: String, languageCode: String = "en"
     val narrator = name.equals("Narrator", ignoreCase = true)
     return when (languageCode) {
         "fr" -> if (narrator) {
-            "Il était une fois, chaque histoire commençait par une voix."
+            "Il était une fois, chaque histoire commençait par une voix. Puis la page se tourna."
         } else {
-            "Bonjour, je suis $name. Voici ma voix dans votre histoire."
+            "Bonjour mes chers amis, je suis $name. Voici ma voix dans votre histoire."
         }
         "ar" -> if (narrator) {
-            "كان يا ما كان، كل حكاية تبدأ بصوت."
+            "كان يا ما كان في قديم الزمان، كل حكاية تبدأ بصوت. ثم انقلبت الصفحة."
         } else {
-            "مرحبًا، أنا $name. هكذا سيكون صوتي في حكايتك."
+            "مرحبًا يا صديقي العزيز، أنا $name. هكذا سيكون صوتي في حكايتك."
         }
         else -> if (narrator) {
-            "Once upon a time, every story began with a voice."
+            "Once upon a time, every story began with a voice. Then the page turned."
         } else {
-            "Hello, I am $name. This is how I will sound in your story."
+            "Hello there, my friend, I am $name. This is my voice in your story."
         }
     }
 }

@@ -282,6 +282,8 @@ abstract class WhisperBookDatabase : RoomDatabase() {
                 database.execSQL("ALTER TABLE `books` ADD COLUMN `phrasing_chars` INTEGER NOT NULL DEFAULT 160")
                 database.execSQL("ALTER TABLE `books` ADD COLUMN `clause_pause_ms` INTEGER DEFAULT NULL")
                 database.execSQL("ALTER TABLE `books` ADD COLUMN `sentence_pause_ms` INTEGER DEFAULT NULL")
+                // Pre-upgrade books are seeded once from the user's old global values at startup.
+                database.execSQL("ALTER TABLE `books` ADD COLUMN `voice_settings_seeded` INTEGER NOT NULL DEFAULT 0")
             }
         }
 

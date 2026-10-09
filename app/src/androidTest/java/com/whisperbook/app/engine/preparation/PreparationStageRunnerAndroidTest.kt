@@ -23,7 +23,6 @@ import com.whisperbook.app.domain.PublicationExtractor
 import com.whisperbook.app.domain.SpeakerAttributor
 import com.whisperbook.app.domain.SynthesisRequest
 import com.whisperbook.app.domain.SynthesisResult
-import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.BookFormat
 import com.whisperbook.app.domain.model.BuiltInCharacters
 import com.whisperbook.app.domain.model.Chapter
@@ -40,7 +39,6 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -333,7 +331,6 @@ class PreparationStageRunnerAndroidTest {
                     speakerAttributor = StreamingChapterAttributor(),
                     ttsEngineFactory = LocalTtsEngineFactory { PreferenceVoiceCatalogEngine },
                     audioSegmentStore = AppPrivateAudioSegmentStore(context),
-                    settingsFlow = flowOf(AppSettings()),
                     modelVersion = TEST_MODEL_VERSION,
                     narratorVoiceId = "jasper",
                 ),
@@ -378,7 +375,6 @@ class PreparationStageRunnerAndroidTest {
                     speakerAttributor = StreamingChapterAttributor(),
                     ttsEngineFactory = LocalTtsEngineFactory { PreferenceVoiceCatalogEngine },
                     audioSegmentStore = AppPrivateAudioSegmentStore(context),
-                    settingsFlow = flowOf(AppSettings(defaultVoicePace = 0.8f)),
                     modelVersion = TEST_MODEL_VERSION,
                     narratorVoiceId = "jasper",
                 ),

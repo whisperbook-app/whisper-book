@@ -134,6 +134,7 @@ class RoomLibraryRepository(
                         phrasingChars = NarrationTextChunker.normalizeMaxChars(voiceDefaults.phrasingChars),
                         clausePauseMs = voiceDefaults.pauses?.normalized()?.clauseMs,
                         sentencePauseMs = voiceDefaults.pauses?.normalized()?.sentenceMs,
+                        voiceSettingsSeeded = true,
                     ),
                 )
                 database.preparationJobDao().upsert(

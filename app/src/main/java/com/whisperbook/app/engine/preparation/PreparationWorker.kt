@@ -33,7 +33,6 @@ import com.whisperbook.app.domain.PassageTextChunker
 import com.whisperbook.app.domain.SynthesisRequest
 import com.whisperbook.app.domain.model.AudioSegmentState
 import com.whisperbook.app.domain.model.NarrationProfile
-import com.whisperbook.app.domain.model.AppSettings
 import com.whisperbook.app.domain.model.BookFormat
 import com.whisperbook.app.domain.model.BuiltInCharacters
 import com.whisperbook.app.domain.model.CharacterColorRole
@@ -641,7 +640,6 @@ internal class PreparationStageRunner(
         }
         val engine = dependencies.ttsEngineFactory.create()
         try {
-            val settings = dependencies.settingsFlow.first()
             val languageCode = requireBook(bookId).narrationLanguageCode
             val voices = engine.voices().filter { it.supportsLanguage(languageCode) }
             if (voices.isEmpty()) {
@@ -660,7 +658,7 @@ internal class PreparationStageRunner(
                 ),
                 attemptCount,
             )
-            assignMissingVoices(bookId, voices, settings)
+            assignMissingVoices(bookId, voices)
             selectedChapters(bookId).firstOrNull()?.let { firstChapter ->
                 database.chapterDao().getById(firstChapter.id)?.let { chapter ->
                     materializeChapterVoiceSet(
@@ -773,7 +771,6 @@ internal class PreparationStageRunner(
                     false,
                 )
             }
-            val settings = dependencies.settingsFlow.first()
             val preparer = SequentialChapterAudioPreparer(
                 isPassageReady = ::isPassageAudioDurable,
                 preparePassage = { task ->
@@ -824,7 +821,7 @@ internal class PreparationStageRunner(
                     chapterId = chapterHeader.id,
                     isFinalChapter = chapterHeader.id == latestChapters.last().id,
                 )
-                assignMissingVoices(bookId, voices, settings)
+                assignMissingVoices(bookId, voices)
                 materializeChapterVoiceSet(bookId, chapter, expectedProfileRevision, voices)
                 val chapterBatch = ChapterAudioBatch(
                     chapterId = chapter.chapter.id,
@@ -842,7 +839,7 @@ internal class PreparationStageRunner(
                         bookId = bookId,
                         passage = openingPassage,
                         voices = voices,
-                        profile = requireBook(bookId).toNarrationProfile().copy(languageCode = languageCode),
+                        profile = requireBook(bookId).toNarrationProfile(),
                     ).first()
                     val openingBatch = ChapterAudioBatch(
                         chapterId = chapterBatch.chapterId,
@@ -1111,7 +1108,6 @@ internal class PreparationStageRunner(
     private suspend fun assignMissingVoices(
         bookId: String,
         voices: List<VoiceDescriptor>,
-        settings: AppSettings,
     ) {
         val characters = database.storyCharacterDao().observeForBook(bookId).first()
         if (characters.isEmpty()) {

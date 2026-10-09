@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 9,
-    "identityHash": "62a8cb9783f4626169491f02f30d7ac6",
+    "identityHash": "02f69b015a4509f7a40519f555ee17d1",
     "entities": [
       {
         "tableName": "books",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `format` TEXT NOT NULL, `source_uri` TEXT, `private_source_path` TEXT, `source_sha256` TEXT, `cover_path` TEXT, `current_chapter_id` TEXT, `current_passage_id` TEXT, `progress_fraction` REAL NOT NULL, `last_opened_at_epoch_ms` INTEGER NOT NULL, `narration_language_code` TEXT NOT NULL DEFAULT 'en', `narration_profile_revision` INTEGER NOT NULL DEFAULT -1, `narration_profile_seeded` INTEGER NOT NULL DEFAULT 0, `preferred_narrator_voice_id` TEXT DEFAULT NULL, `narration_setup_confirmed` INTEGER NOT NULL DEFAULT 1, `story_review_confirmed` INTEGER NOT NULL DEFAULT 1, `voice_pace` REAL NOT NULL DEFAULT 1.0, `phrasing_chars` INTEGER NOT NULL DEFAULT 160, `clause_pause_ms` INTEGER DEFAULT NULL, `sentence_pause_ms` INTEGER DEFAULT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `format` TEXT NOT NULL, `source_uri` TEXT, `private_source_path` TEXT, `source_sha256` TEXT, `cover_path` TEXT, `current_chapter_id` TEXT, `current_passage_id` TEXT, `progress_fraction` REAL NOT NULL, `last_opened_at_epoch_ms` INTEGER NOT NULL, `narration_language_code` TEXT NOT NULL DEFAULT 'en', `narration_profile_revision` INTEGER NOT NULL DEFAULT -1, `narration_profile_seeded` INTEGER NOT NULL DEFAULT 0, `preferred_narrator_voice_id` TEXT DEFAULT NULL, `narration_setup_confirmed` INTEGER NOT NULL DEFAULT 1, `story_review_confirmed` INTEGER NOT NULL DEFAULT 1, `voice_pace` REAL NOT NULL DEFAULT 1.0, `phrasing_chars` INTEGER NOT NULL DEFAULT 160, `clause_pause_ms` INTEGER DEFAULT NULL, `sentence_pause_ms` INTEGER DEFAULT NULL, `voice_settings_seeded` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -139,6 +139,13 @@
             "columnName": "sentence_pause_ms",
             "affinity": "INTEGER",
             "defaultValue": "NULL"
+          },
+          {
+            "fieldPath": "voiceSettingsSeeded",
+            "columnName": "voice_settings_seeded",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -1146,7 +1153,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '62a8cb9783f4626169491f02f30d7ac6')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '02f69b015a4509f7a40519f555ee17d1')"
     ]
   }
 }

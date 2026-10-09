@@ -58,6 +58,8 @@ data class BookEntity(
     val clausePauseMs: Int? = null,
     @ColumnInfo(name = "sentence_pause_ms", defaultValue = "NULL")
     val sentencePauseMs: Int? = null,
+    @ColumnInfo(name = "voice_settings_seeded", defaultValue = "0")
+    val voiceSettingsSeeded: Boolean = true,
 )
 
 @Entity(
