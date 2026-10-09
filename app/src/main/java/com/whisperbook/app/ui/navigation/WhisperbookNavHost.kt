@@ -255,7 +255,9 @@ fun WhisperbookNavHost(
                             onPhrasing = appState::setBookPhrasing,
                             onPauses = appState::setBookPauses,
                             onResetPauses = { appState.resetBookPauses(appState.narrationSetupLanguageCode) },
-                            onTest = null,
+                            onTest = appState.narrationSetupVoiceOptions
+                                .firstOrNull { it.id == appState.narrationSetupNarratorVoiceId }
+                                ?.let { voice -> { appState.previewNarrationSetupVoice(voice.id) } },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     },
